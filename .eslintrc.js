@@ -1,11 +1,16 @@
 module.exports = {
   root: true,
   extends: [
-    '@react-native',
+    'plugin:@react-native-community/recommended',
     'prettier',
   ],
   parser: '@typescript-eslint/parser',
-  plugins: ['@typescript-eslint', 'prettier'],
+  plugins: [
+    '@typescript-eslint',
+    'prettier',
+    'react-hooks',
+    'react-native',
+  ],
   rules: {
     'prettier/prettier': 'error',
     '@typescript-eslint/no-unused-vars': 'error',
@@ -18,7 +23,7 @@ module.exports = {
     {
       files: ['*.ts', '*.tsx'],
       rules: {
-        '@typescript-eslint/no-shadow': ['error'],
+        '@typescript-eslint/no-shadow': 'error',
         'no-shadow': 'off',
         'no-undef': 'off',
       },
