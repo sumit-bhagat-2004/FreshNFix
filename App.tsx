@@ -1,269 +1,313 @@
 /**
- * Main App Component with Theme Support
- * This is the root of your app with theme system integrated
+ * Design System Demo App
+ * Shows all typography variants and layout components
  */
 
-import React from 'react'
-import {
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-  Pressable,
-} from 'react-native'
-
-// Import our theme system
-import { ThemeProvider, useTheme, useThemedStyles } from './src/contexts/ThemeContext'
-import { Theme } from './src/types/theme'
+import React, { useState } from 'react'
+import { ScrollView, StatusBar, Alert } from 'react-native'
+import { ThemeProvider, useTheme } from './src/contexts/ThemeContext'
+import { 
+  Typography, 
+  Heading1, 
+  Heading2, 
+  Heading3, 
+  BodyText, 
+  SmallText, 
+  Caption, 
+  ErrorText, 
+  SuccessText,
+  LinkText 
+} from './src/components/Typography/Typography'
+import { 
+  Layout, 
+  Row, 
+  Column, 
+  Center, 
+  Spacer, 
+  Card, 
+  Divider, 
+  SafeLayout 
+} from './src/components/Layout/Layout'
+import { ResponsiveGrid, GridItem } from './src/components/Layout/Grid'
+import { useResponsive } from './src/utils/designTokens'
 
 /**
- * Main App Content Component
- * This component can access the theme because it's wrapped by ThemeProvider
+ * Demo data for the grid
+ */
+const demoProducts = [
+  { id: 1, name: 'Fresh Apples', price: '$3.99', category: 'Fruits' },
+  { id: 2, name: 'Organic Bananas', price: '$2.49', category: 'Fruits' },
+  { id: 3, name: 'Whole Milk', price: '$4.29', category: 'Dairy' },
+  { id: 4, name: 'Greek Yogurt', price: '$5.99', category: 'Dairy' },
+  { id: 5, name: 'Sourdough Bread', price: '$3.49', category: 'Bakery' },
+  { id: 6, name: 'Chocolate Cookies', price: '$4.99', category: 'Bakery' },
+]
+
+/**
+ * Main App Content
  */
 const AppContent: React.FC = () => {
-  // Get theme data and functions
-  const { theme, themeMode, setThemeMode, isDarkMode, isSystemThemeAvailable } = useTheme()
+  const { theme, isDarkMode, setThemeMode, themeMode } = useTheme()
+  const responsive = useResponsive()
+  const [likedItems, setLikedItems] = useState<number[]>([])
   
-  // Create styles that automatically use theme colors
-  const styles = useThemedStyles(createStyles)
+  const toggleLike = (itemId: number) => {
+    setLikedItems(prev => 
+      prev.includes(itemId) 
+        ? prev.filter(id => id !== itemId)
+        : [...prev, itemId]
+    )
+  }
   
-  /**
-   * Handle theme toggle button press
-   */
-  const handleThemeToggle = (): void => {
+  const cycleTheme = () => {
     if (themeMode === 'light') {
       setThemeMode('dark')
     } else if (themeMode === 'dark') {
-      if (isSystemThemeAvailable) {
-        setThemeMode('system')
-      } else {
-        setThemeMode('light')
-      }
-    } else { // system
+      setThemeMode('system')
+    } else {
       setThemeMode('light')
-    }
-  }
-  
-  /**
-   * Get current theme description for display
-   */
-  const getThemeDescription = (): string => {
-    switch (themeMode) {
-      case 'light':
-        return 'Light Mode ☀️'
-      case 'dark':
-        return 'Dark Mode 🌙'
-      case 'system':
-        return `System Mode 📱 (${isDarkMode ? 'Dark' : 'Light'})`
-      default:
-        return 'Unknown'
     }
   }
   
   return (
     <>
-      {/* Status bar with theme-appropriate style */}
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.background}
       />
       
-      <SafeAreaView style={styles.container}>
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          style={styles.scrollView}
-        >
-          <View style={styles.content}>
+      <SafeLayout>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <Layout padding="lg">
             
-            {/* Welcome Header */}
-            <Text style={styles.title}>
-              🎨 Theme System Demo
-            </Text>
-            
-            <Text style={styles.subtitle}>
-              Your theme system is working! Try the button below to switch themes.
-            </Text>
-            
-            {/* Current Theme Display */}
-            <View style={styles.themeCard}>
-              <Text style={styles.cardTitle}>Current Theme</Text>
-              <Text style={styles.cardDescription}>
-                {getThemeDescription()}
-              </Text>
-            </View>
-            
-            {/* Theme Toggle Button */}
-            <Pressable
-              style={({ pressed }) => [
-                styles.toggleButton,
-                pressed && styles.toggleButtonPressed,
-              ]}
-              onPress={handleThemeToggle}
-            >
-              <Text style={styles.toggleButtonText}>
-                Toggle Theme
-              </Text>
-            </Pressable>
-            
-            {/* Color Palette Preview */}
-            <View style={styles.colorPalette}>
-              <Text style={styles.cardTitle}>Color Palette</Text>
+            {/* Header Section */}
+            <Card elevation="light" style={{ marginBottom: 24 }}>
+              <Heading1 style={{ textAlign: 'center' }}>
+                🎨 Design System Demo
+              </Heading1>
+              <Spacer size="sm" />
+              <BodyText style={{ textAlign: 'center' }} color="textSecondary">
+                Showcasing typography, layout, and responsive grid system
+              </BodyText>
               
-              {/* Primary Colors */}
-              <View style={styles.colorRow}>
-                <View style={[styles.colorSwatch, { backgroundColor: theme.colors.primary }]} />
-                <Text style={styles.colorLabel}>Primary</Text>
-              </View>
+              <Spacer size="md" />
               
-              <View style={styles.colorRow}>
-                <View style={[styles.colorSwatch, { backgroundColor: theme.colors.secondary }]} />
-                <Text style={styles.colorLabel}>Secondary</Text>
-              </View>
-              
-              <View style={styles.colorRow}>
-                <View style={[styles.colorSwatch, { backgroundColor: theme.colors.surface }]} />
-                <Text style={styles.colorLabel}>Surface</Text>
-              </View>
-              
-              <View style={styles.colorRow}>
-                <View style={[styles.colorSwatch, { backgroundColor: theme.colors.error }]} />
-                <Text style={styles.colorLabel}>Error</Text>
-              </View>
-              
-              <View style={styles.colorRow}>
-                <View style={[styles.colorSwatch, { backgroundColor: theme.colors.success }]} />
-                <Text style={styles.colorLabel}>Success</Text>
-              </View>
-            </View>
+              {/* Theme Toggle Button */}
+              <Center>
+                <Card 
+                  backgroundColor="primary" 
+                  style={{ paddingHorizontal: 20, paddingVertical: 12 }}
+                  onPress={cycleTheme}
+                >
+                  <Typography variant="button" color="white">
+                    Theme: {themeMode} {isDarkMode ? '🌙' : '☀️'}
+                  </Typography>
+                </Card>
+              </Center>
+            </Card>
             
-            {/* System Info */}
-            <View style={styles.infoCard}>
-              <Text style={styles.cardTitle}>System Information</Text>
-              <Text style={styles.infoText}>
-                System Theme Available: {isSystemThemeAvailable ? '✅ Yes' : '❌ No'}
-              </Text>
-              <Text style={styles.infoText}>
-                Current System Theme: {isDarkMode ? 'Dark' : 'Light'}
-              </Text>
-              <Text style={styles.infoText}>
-                Selected Mode: {themeMode}
-              </Text>
-            </View>
+            {/* Device Info Card */}
+            <Card elevation="light" style={{ marginBottom: 24 }}>
+              <Heading3>📱 Device Information</Heading3>
+              <Spacer size="sm" />
+              <Row justify="space-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <SmallText>Screen: {responsive.screenType.toUpperCase()}</SmallText>
+                <SmallText>Width: {responsive.width}px</SmallText>
+                <SmallText>Orientation: {responsive.isLandscape ? 'Landscape' : 'Portrait'}</SmallText>
+              </Row>
+            </Card>
             
-          </View>
+            {/* Typography Showcase */}
+            <Card elevation="light" style={{ marginBottom: 24 }}>
+              <Heading2>📝 Typography Scale</Heading2>
+              <Spacer size="md" />
+              
+              <Heading1>Heading 1 - Page Title</Heading1>
+              <Spacer size="xs" />
+              <Heading2>Heading 2 - Section Title</Heading2>
+              <Spacer size="xs" />
+              <Heading3>Heading 3 - Subsection</Heading3>
+              <Spacer size="xs" />
+              <Typography variant="h4">Heading 4 - Card Title</Typography>
+              <Spacer size="xs" />
+              <Typography variant="h5">Heading 5 - List Item Title</Typography>
+              <Spacer size="xs" />
+              <Typography variant="h6">Heading 6 - Small Section</Typography>
+              
+              <Spacer size="md" />
+              <Divider />
+              <Spacer size="md" />
+              
+              <BodyText>
+                Body 1 - This is the main readable text for paragraphs and content. 
+                It has optimal line spacing for comfortable reading and meets WCAG 2.1 
+                accessibility standards.
+              </BodyText>
+              
+              <Spacer size="sm" />
+              
+              <SmallText>
+                Body 2 - Secondary text for descriptions, metadata, and less important information.
+              </SmallText>
+              
+              <Spacer size="sm" />
+              
+              <Caption>Caption - Small text for image descriptions and fine print</Caption>
+              
+              <Spacer size="sm" />
+              
+              <Typography variant="overline">Overline - Category Labels</Typography>
+              
+              <Spacer size="md" />
+              
+              {/* Specialized Text Types */}
+              <Row justify="space-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <ErrorText>❌ Error message</ErrorText>
+                <SuccessText>✅ Success message</SuccessText>
+                <LinkText onPress={() => Alert.alert('Link pressed!')}>
+                  🔗 Clickable link
+                </LinkText>
+              </Row>
+            </Card>
+            
+            {/* Layout Components */}
+            <Card elevation="light" style={{ marginBottom: 24 }}>
+              <Heading2>📐 Layout Components</Heading2>
+              <Spacer size="md" />
+              
+              {/* Row Layout Demo */}
+              <SmallText color="textSecondary" style={{ marginBottom: 8 }}>
+                Row Layout (Horizontal):
+              </SmallText>
+              <Row 
+                gap="sm" 
+                justify="space-between" 
+                style={{ 
+                  backgroundColor: theme.colors.surface, 
+                  padding: 12,
+                  borderRadius: 8 
+                }}
+              >
+                <Card backgroundColor="primary" style={{ flex: 1, padding: 8 }}>
+                  <Caption color="white" style={{ textAlign: 'center' }}>Item 1</Caption>
+                </Card>
+                <Card backgroundColor="secondary" style={{ flex: 1, padding: 8 }}>
+                  <Caption color="white" style={{ textAlign: 'center' }}>Item 2</Caption>
+                </Card>
+                <Card backgroundColor="success" style={{ flex: 1, padding: 8 }}>
+                  <Caption color="white" style={{ textAlign: 'center' }}>Item 3</Caption>
+                </Card>
+              </Row>
+              
+              <Spacer size="md" />
+              
+              {/* Column Layout Demo */}
+              <SmallText color="textSecondary" style={{ marginBottom: 8 }}>
+                Column Layout (Vertical):
+              </SmallText>
+              <Column 
+                gap="xs"
+                style={{ 
+                  backgroundColor: theme.colors.surface,
+                  padding: 12,
+                  borderRadius: 8
+                }}
+              >
+                <SmallText style={{ textAlign: 'center' }}>🥇 First item</SmallText>
+                <Divider />
+                <SmallText style={{ textAlign: 'center' }}>🥈 Second item</SmallText>
+                <Divider />
+                <SmallText style={{ textAlign: 'center' }}>🥉 Third item</SmallText>
+              </Column>
+            </Card>
+            
+            {/* Responsive Grid Demo */}
+            <Card elevation="light">
+              <Heading2>🏪 Product Grid (Responsive)</Heading2>
+              <Spacer size="sm" />
+              <SmallText color="textSecondary" style={{ marginBottom: 16 }}>
+                This grid automatically adapts to your screen size. Try rotating your device!
+              </SmallText>
+            </Card>
+            
+          </Layout>
+          
+          {/* Grid Section (Outside of card for full width) */}
+          <Layout padding="lg" style={{ paddingTop: 0 }}>
+            <ResponsiveGrid
+              data={demoProducts}
+              minItemWidth={140}
+              maxItemWidth={200}
+              spacing="sm"
+              renderItem={({ item }) => (
+                <GridItem 
+                  elevation="medium"
+                  onPress={() => toggleLike(item.id)}
+                >
+                  <Column gap="xs">
+                    <Row justify="space-between" align="center">
+                      <Typography variant="overline" color="textSecondary">
+                        {item.category}
+                      </Typography>
+                      <Typography 
+                        variant="h4" 
+                        color={likedItems.includes(item.id) ? 'error' : 'textSecondary'}
+                      >
+                        {likedItems.includes(item.id) ? '❤️' : '🤍'}
+                      </Typography>
+                    </Row>
+                    
+                    <Typography variant="h5" numberOfLines={2}>
+                      {item.name}
+                    </Typography>
+                    
+                    <Spacer flex={1} />
+                    
+                    <Row justify="space-between" align="center">
+                      <Typography variant="h4" color="primary">
+                        {item.price}
+                      </Typography>
+                      <Card 
+                        backgroundColor="primary" 
+                        style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                      >
+                        <Typography variant="caption" color="white">
+                          ADD
+                        </Typography>
+                      </Card>
+                    </Row>
+                  </Column>
+                </GridItem>
+              )}
+              keyExtractor={item => item.id.toString()}
+            />
+          </Layout>
+          
+          {/* Footer */}
+          <Layout padding="lg">
+            <Card elevation="light">
+              <Center>
+                <Typography variant="h6" style={{ marginBottom: 8 }}>
+                  🎉 Design System Complete!
+                </Typography>
+                <Caption color="textSecondary" style={{ textAlign: 'center' }}>
+                  All components automatically inherit theme colors, responsive sizing, 
+                  and accessibility features. Ready to build amazing UI!
+                </Caption>
+              </Center>
+            </Card>
+            
+            <Spacer size="xl" />
+          </Layout>
+          
         </ScrollView>
-      </SafeAreaView>
+      </SafeLayout>
     </>
   )
 }
 
 /**
- * Create styles function that uses theme colors
- * This function receives the current theme and returns styled objects
- */
-const createStyles = (theme: Theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  scrollView: {
-    backgroundColor: theme.colors.background,
-  },
-  content: {
-    padding: theme.spacing.lg,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: theme.colors.text,
-    textAlign: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: theme.spacing.xl,
-    lineHeight: 24,
-  },
-  themeCard: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.lg,
-    marginBottom: theme.spacing.lg,
-    ...theme.shadows.light,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
-  cardDescription: {
-    fontSize: 16,
-    color: theme.colors.textSecondary,
-  },
-  toggleButton: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.xl,
-    borderRadius: theme.borderRadius.md,
-    alignItems: 'center',
-    marginBottom: theme.spacing.xl,
-    ...theme.shadows.medium,
-  },
-  toggleButtonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.98 }],
-  },
-  toggleButtonText: {
-    color: theme.colors.white,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  colorPalette: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.lg,
-    marginBottom: theme.spacing.lg,
-    ...theme.shadows.light,
-  },
-  colorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  colorSwatch: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.borderRadius.sm,
-    marginRight: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  colorLabel: {
-    fontSize: 14,
-    color: theme.colors.text,
-    fontWeight: '500',
-  },
-  infoCard: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.lg,
-    ...theme.shadows.light,
-  },
-  infoText: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.xs,
-  },
-})
-
-/**
- * Root App Component
- * This wraps the entire app with ThemeProvider
+ * Root App with Theme Provider
  */
 const App: React.FC = () => {
   return (
