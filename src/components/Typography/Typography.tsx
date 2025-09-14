@@ -4,12 +4,12 @@
  * Automatically supports themes, accessibility, and responsive sizing
  */
 
-import React, { useMemo } from 'react'
-import { Text, TextStyle, useWindowDimensions } from 'react-native'
-import { useTheme } from '../../contexts/ThemeContext'
-import { typography, fontScalingConfig, getResponsiveFontSize } from '../../themes/typography'
-import { TypographyProps } from '../../types/typography'
-import { Theme } from '../../types/theme'
+import React, { useMemo } from 'react';
+import { Text, TextStyle, useWindowDimensions } from 'react-native';
+import { useTheme } from '../../contexts/ThemeContext';
+import { typography, fontScalingConfig, getResponsiveFontSize } from '../../themes/typography';
+import { TypographyProps } from '../../types/typography';
+import { Theme } from '../../types/theme';
 
 /**
  * Main Typography Component
@@ -32,14 +32,14 @@ export const Typography: React.FC<TypographyProps> = ({
   maxFontSizeMultiplier = fontScalingConfig.maxFontSizeMultiplier,
   ...props
 }) => {
-  const { theme } = useTheme()
-  const { width: screenWidth } = useWindowDimensions()
-  
+  const { theme } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+
   // Create responsive text style
   const textStyle = useMemo((): TextStyle => {
-    const baseStyle = typography[variant]
-    const responsiveFontSize = getResponsiveFontSize(baseStyle.fontSize!, screenWidth)
-    
+    const baseStyle = typography[variant];
+    const responsiveFontSize = getResponsiveFontSize(baseStyle.fontSize!, screenWidth);
+
     // Determine the text color
     let textColor: string;
     if (color) {
@@ -60,16 +60,16 @@ export const Typography: React.FC<TypographyProps> = ({
       fontSize: responsiveFontSize,
       color: textColor,
       ...style,
-    }
-  }, [variant, color, theme.colors, screenWidth, style])
-  
+    };
+  }, [variant, color, theme.colors, screenWidth, style]);
+
   // Determine accessibility role based on variant
   const computedAccessibilityRole = useMemo(() => {
-    if (onPress) return 'button'
-    if (variant.startsWith('h')) return 'header'
-    return accessibilityRole
-  }, [variant, onPress, accessibilityRole])
-  
+    if (onPress) return 'button';
+    if (variant.startsWith('h')) return 'header';
+    return accessibilityRole;
+  }, [variant, onPress, accessibilityRole]);
+
   return (
     <Text
       style={textStyle}
@@ -78,7 +78,9 @@ export const Typography: React.FC<TypographyProps> = ({
       onPress={onPress}
       testID={testID}
       accessible={accessible}
-      accessibilityLabel={accessibilityLabel || (typeof children === 'string' ? children : undefined)}
+      accessibilityLabel={
+        accessibilityLabel || (typeof children === 'string' ? children : undefined)
+      }
       accessibilityHint={accessibilityHint}
       accessibilityRole={computedAccessibilityRole}
       allowFontScaling={allowFontScaling}
@@ -87,58 +89,53 @@ export const Typography: React.FC<TypographyProps> = ({
     >
       {children}
     </Text>
-  )
-}
+  );
+};
 
 /**
  * Convenience components for common text variants
  * These provide type safety and make code more readable
  */
 
-export const Heading1: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const Heading1: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="h1" {...props} />
-)
+);
 
-export const Heading2: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const Heading2: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="h2" {...props} />
-)
+);
 
-export const Heading3: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const Heading3: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="h3" {...props} />
-)
+);
 
-export const BodyText: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const BodyText: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="body1" {...props} />
-)
+);
 
-export const SmallText: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const SmallText: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="body2" {...props} />
-)
+);
 
-export const Caption: React.FC<Omit<TypographyProps, 'variant'>> = (props) => (
+export const Caption: React.FC<Omit<TypographyProps, 'variant'>> = props => (
   <Typography variant="caption" {...props} />
-)
+);
 
 /**
  * Specialized text components
  */
 
 // For error messages
-export const ErrorText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = (props) => (
+export const ErrorText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = props => (
   <Typography variant="body2" color="error" {...props} />
-)
+);
 
-// For success messages  
-export const SuccessText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = (props) => (
+// For success messages
+export const SuccessText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = props => (
   <Typography variant="body2" color="success" {...props} />
-)
+);
 
 // For links (pressable text)
-export const LinkText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = (props) => (
-  <Typography 
-    variant="body1" 
-    color="primary" 
-    accessibilityRole="button"
-    {...props} 
-  />
-)
+export const LinkText: React.FC<Omit<TypographyProps, 'variant' | 'color'>> = props => (
+  <Typography variant="body1" color="primary" accessibilityRole="button" {...props} />
+);

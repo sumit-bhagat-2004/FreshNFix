@@ -6,11 +6,7 @@
 import React from 'react';
 import { Pressable } from 'react-native';
 import { HomeStackScreenProps } from '../types/navigation';
-import {
-  Typography,
-  Heading1,
-  BodyText,
-} from '../components/Typography/Typography';
+import { Typography, Heading1, BodyText } from '../components/Typography/Typography';
 import { Center } from '../components/Layout/Layout';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -34,7 +30,11 @@ const DemoScreen: React.FC<{
 export const HomeScreen: React.FC<HomeStackScreenProps<'HomeScreen'>> = ({ navigation }) => {
   return (
     <DemoScreen title="🏠 Home">
-      <Pressable onPress={() => navigation.navigate('CategoryList', { categoryId: '123', categoryName: 'Fruits' })}>
+      <Pressable
+        onPress={() =>
+          navigation.navigate('CategoryList', { categoryId: '123', categoryName: 'Fruits' })
+        }
+      >
         <BodyText color="primary">Go to a Category</BodyText>
       </Pressable>
     </DemoScreen>

@@ -9,11 +9,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../contexts/ThemeContext';
 import { createNavigationTheme } from './NavigationTheme';
-import {
-  RootStackParamList,
-  MainTabParamList,
-  HomeStackParamList,
-} from '../types/navigation';
+import { RootStackParamList, MainTabParamList, HomeStackParamList } from '../types/navigation';
 import {
   HomeTabIcon,
   SearchTabIcon,
@@ -59,45 +55,55 @@ function HomeStackNavigator() {
 function MainTabNavigator() {
   return (
     <MainTab.Navigator screenOptions={{ headerShown: false }}>
-      <MainTab.Screen 
-        name="HomeTab" 
-        component={HomeStackNavigator} 
-        options={{ 
+      <MainTab.Screen
+        name="HomeTab"
+        component={HomeStackNavigator}
+        options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <HomeTabIcon color={color} size={size} focused={false} />,
-        }} 
+          tabBarIcon: ({ color, size }) => (
+            <HomeTabIcon color={color} size={size} focused={false} />
+          ),
+        }}
       />
-      <MainTab.Screen 
-        name="SearchTab" 
-        component={SearchScreen} 
-        options={{ 
+      <MainTab.Screen
+        name="SearchTab"
+        component={SearchScreen}
+        options={{
           title: 'Search',
-          tabBarIcon: ({ color, size }) => <SearchTabIcon color={color} size={size} focused={false} />,
-        }} 
+          tabBarIcon: ({ color, size }) => (
+            <SearchTabIcon color={color} size={size} focused={false} />
+          ),
+        }}
       />
-      <MainTab.Screen 
-        name="CartTab" 
-        component={CartScreen} 
-        options={{ 
+      <MainTab.Screen
+        name="CartTab"
+        component={CartScreen}
+        options={{
           title: 'Cart',
-          tabBarIcon: ({ color, size }) => <CartTabIcon color={color} size={size} focused={false} />,
-        }} 
+          tabBarIcon: ({ color, size }) => (
+            <CartTabIcon color={color} size={size} focused={false} />
+          ),
+        }}
       />
-      <MainTab.Screen 
-        name="OrdersTab" 
-        component={OrdersScreen} 
-        options={{ 
+      <MainTab.Screen
+        name="OrdersTab"
+        component={OrdersScreen}
+        options={{
           title: 'Orders',
-          tabBarIcon: ({ color, size }) => <OrdersTabIcon color={color} size={size} focused={false} />,
-        }} 
+          tabBarIcon: ({ color, size }) => (
+            <OrdersTabIcon color={color} size={size} focused={false} />
+          ),
+        }}
       />
-      <MainTab.Screen 
-        name="ProfileTab" 
-        component={ProfileScreen} 
-        options={{ 
+      <MainTab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <ProfileTabIcon color={color} size={size} focused={false} />,
-        }} 
+          tabBarIcon: ({ color, size }) => (
+            <ProfileTabIcon color={color} size={size} focused={false} />
+          ),
+        }}
       />
     </MainTab.Navigator>
   );

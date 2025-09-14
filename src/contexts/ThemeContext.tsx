@@ -4,39 +4,39 @@
  * Uses React 18 patterns for best performance
  */
 
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react'
-import { useColorScheme } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Theme, ThemeMode } from '../types/theme'
-import { lightTheme, darkTheme } from '../themes/themes'
+import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import { useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Theme, ThemeMode } from '../types/theme';
+import { lightTheme, darkTheme } from '../themes/themes';
 
 // What data the theme context provides
 interface ThemeContextType {
   // Current theme object with all colors and styles
-  theme: Theme
-  
+  theme: Theme;
+
   // Current theme mode setting
-  themeMode: ThemeMode
-  
+  themeMode: ThemeMode;
+
   // Function to change theme mode
-  setThemeMode: (mode: ThemeMode) => void
-  
+  setThemeMode: (mode: ThemeMode) => void;
+
   // Is current theme dark?
-  isDarkMode: boolean
-  
+  isDarkMode: boolean;
+
   // Is system theme detection available?
-  isSystemThemeAvailable: boolean
+  isSystemThemeAvailable: boolean;
 }
 
 // Create the context (empty at first)
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
+const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 // Key for saving theme preference in AsyncStorage
-const THEME_STORAGE_KEY = '@app_theme_mode'
+const THEME_STORAGE_KEY = '@app_theme_mode';
 
 // Props for the ThemeProvider component
 interface ThemeProviderProps {
-  children: ReactNode
+  children: ReactNode;
 }
 
 /**
@@ -45,146 +45,145 @@ interface ThemeProviderProps {
  */
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   // Get system theme from device settings
-  const systemColorScheme = useColorScheme()
-  
+  const systemColorScheme = useColorScheme();
+
   // Current theme mode state (default to system)
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('system')
-  
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+
   // Loading state for initial theme load
-  const [isLoading, setIsLoading] = useState(true)
-  
+  const [isLoading, setIsLoading] = useState(true);
+
   // Load saved theme preference when app starts
   useEffect(() => {
-    loadSavedThemeMode()
-  }, [])
-  
+    loadSavedThemeMode();
+  }, []);
+
   // Save theme preference whenever it changes
   useEffect(() => {
     if (!isLoading) {
-      saveThemeMode(themeMode)
+      saveThemeMode(themeMode);
     }
-  }, [themeMode, isLoading])
-  
+  }, [themeMode, isLoading]);
+
   /**
    * Load theme preference from device storage
    */
   const loadSavedThemeMode = async (): Promise<void> => {
     try {
-      console.log('📱 Loading saved theme preference...')
-      const savedMode = await AsyncStorage.getItem(THEME_STORAGE_KEY)
-      
+      console.log('📱 Loading saved theme preference...');
+      const savedMode = await AsyncStorage.getItem(THEME_STORAGE_KEY);
+
       if (savedMode && ['light', 'dark', 'system'].includes(savedMode)) {
-        console.log(`✅ Found saved theme: ${savedMode}`)
-        setThemeModeState(savedMode as ThemeMode)
+        console.log(`✅ Found saved theme: ${savedMode}`);
+        setThemeModeState(savedMode as ThemeMode);
       } else {
-        console.log('ℹ️ No saved theme found, using system default')
+        console.log('ℹ️ No saved theme found, using system default');
       }
     } catch (error) {
-      console.error('❌ Error loading theme preference:', error)
+      console.error('❌ Error loading theme preference:', error);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
-  
+  };
+
   /**
    * Save theme preference to device storage
    */
   const saveThemeMode = async (mode: ThemeMode): Promise<void> => {
     try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode)
-      console.log(`💾 Theme preference saved: ${mode}`)
+      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
+      console.log(`💾 Theme preference saved: ${mode}`);
     } catch (error) {
-      console.error('❌ Error saving theme preference:', error)
+      console.error('❌ Error saving theme preference:', error);
     }
-  }
-  
+  };
+
   /**
    * Update theme mode with validation
    */
   const setThemeMode = (mode: ThemeMode): void => {
-    console.log(`🎨 Changing theme to: ${mode}`)
-    setThemeModeState(mode)
-  }
-  
+    console.log(`🎨 Changing theme to: ${mode}`);
+    setThemeModeState(mode);
+  };
+
   // Calculate current theme based on mode and system setting
   const currentTheme = useMemo((): Theme => {
-    let shouldUseDarkTheme = false
-    
+    let shouldUseDarkTheme = false;
+
     switch (themeMode) {
       case 'light':
-        shouldUseDarkTheme = false
-        break
+        shouldUseDarkTheme = false;
+        break;
       case 'dark':
-        shouldUseDarkTheme = true
-        break
+        shouldUseDarkTheme = true;
+        break;
       case 'system':
-        shouldUseDarkTheme = systemColorScheme === 'dark'
-        break
+        shouldUseDarkTheme = systemColorScheme === 'dark';
+        break;
     }
-    
-    const selectedTheme = shouldUseDarkTheme ? darkTheme : lightTheme
-    console.log(`🎨 Using ${shouldUseDarkTheme ? 'dark' : 'light'} theme`)
-    
-    return selectedTheme
-  }, [themeMode, systemColorScheme])
-  
+
+    const selectedTheme = shouldUseDarkTheme ? darkTheme : lightTheme;
+    console.log(`🎨 Using ${shouldUseDarkTheme ? 'dark' : 'light'} theme`);
+
+    return selectedTheme;
+  }, [themeMode, systemColorScheme]);
+
   // Check if current theme is dark
   const isDarkMode = useMemo((): boolean => {
     if (themeMode === 'system') {
-      return systemColorScheme === 'dark'
+      return systemColorScheme === 'dark';
     }
-    return themeMode === 'dark'
-  }, [themeMode, systemColorScheme])
-  
+    return themeMode === 'dark';
+  }, [themeMode, systemColorScheme]);
+
   // Check if system theme detection is available
   const isSystemThemeAvailable = useMemo((): boolean => {
-    return systemColorScheme !== null
-  }, [systemColorScheme])
-  
+    return systemColorScheme !== null;
+  }, [systemColorScheme]);
+
   // Context value object (memoized for performance)
-  const contextValue = useMemo((): ThemeContextType => ({
-    theme: currentTheme,
-    themeMode,
-    setThemeMode,
-    isDarkMode,
-    isSystemThemeAvailable,
-  }), [currentTheme, themeMode, isDarkMode, isSystemThemeAvailable])
-  
+  const contextValue = useMemo(
+    (): ThemeContextType => ({
+      theme: currentTheme,
+      themeMode,
+      setThemeMode,
+      isDarkMode,
+      isSystemThemeAvailable,
+    }),
+    [currentTheme, themeMode, isDarkMode, isSystemThemeAvailable]
+  );
+
   // Show loading screen while theme is being loaded
   if (isLoading) {
     // You can replace this with a proper loading component later
-    return null
+    return null;
   }
-  
-  return (
-    <ThemeContext.Provider value={contextValue}>
-      {children}
-    </ThemeContext.Provider>
-  )
-}
+
+  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
+};
 
 /**
  * Hook to use theme in any component
  * Usage: const { theme, isDarkMode } = useTheme()
  */
 export const useTheme = (): ThemeContextType => {
-  const context = useContext(ThemeContext)
-  
+  const context = useContext(ThemeContext);
+
   if (!context) {
     throw new Error(
       '🚨 useTheme must be used within a ThemeProvider. ' +
-      'Make sure to wrap your app with <ThemeProvider>...</ThemeProvider>'
-    )
+        'Make sure to wrap your app with <ThemeProvider>...</ThemeProvider>'
+    );
   }
-  
-  return context
-}
+
+  return context;
+};
 
 /**
  * Hook to create styles that automatically use theme colors
  * Usage: const styles = useThemedStyles(createStyles)
  */
 export const useThemedStyles = <T,>(styleCreator: (theme: Theme) => T): T => {
-  const { theme } = useTheme()
-  return useMemo(() => styleCreator(theme), [theme, styleCreator])
-}
+  const { theme } = useTheme();
+  return useMemo(() => styleCreator(theme), [theme, styleCreator]);
+};

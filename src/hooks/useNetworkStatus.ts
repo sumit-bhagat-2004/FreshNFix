@@ -3,10 +3,10 @@
  * Monitors internet connectivity and provides network state
  */
 
-import { useEffect, useState } from 'react'
-import NetInfo, { NetInfoState } from '@react-native-community/netinfo'
-import { AppError } from '../utils/AppError'
-import { NetworkState } from '../types/errorBoundary'
+import { useEffect, useState } from 'react';
+import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
+import { AppError } from '../utils/AppError';
+import { NetworkState } from '../types/errorBoundary';
 
 /**
  * Hook for monitoring network connectivity
@@ -16,7 +16,7 @@ export const useNetworkStatus = () => {
     isConnected: true, // Assume connected initially
     type: 'unknown',
     isInternetReachable: true,
-  })
+  });
 
   const isOnline = networkState.isConnected && networkState.isInternetReachable;
 
@@ -26,9 +26,9 @@ export const useNetworkStatus = () => {
         isConnected: state.isConnected ?? false,
         type: state.type,
         isInternetReachable: state.isInternetReachable ?? false,
-      }
+      };
 
-      setNetworkState(newNetworkState)
+      setNetworkState(newNetworkState);
 
       // Log network changes in development
       if (__DEV__) {
@@ -36,12 +36,12 @@ export const useNetworkStatus = () => {
           connected: newNetworkState.isConnected,
           type: newNetworkState.type,
           internet: newNetworkState.isInternetReachable,
-        })
+        });
       }
-    })
+    });
 
-    return () => unsubscribe()
-  }, [])
+    return () => unsubscribe();
+  }, []);
 
   /**
    * Create network error if offline
@@ -54,10 +54,10 @@ export const useNetworkStatus = () => {
           networkType: networkState.type,
           isConnected: networkState.isConnected,
           isInternetReachable: networkState.isInternetReachable,
-        }
+        },
       }
-    )
-  }
+    );
+  };
 
   /**
    * Wait for network to become available
@@ -65,24 +65,24 @@ export const useNetworkStatus = () => {
   const waitForNetwork = (timeoutMs: number = 10000): Promise<boolean> => {
     return new Promise((resolve, reject) => {
       if (isOnline) {
-        resolve(true)
-        return
+        resolve(true);
+        return;
       }
 
       const timeout = setTimeout(() => {
-        unsubscribe()
-        reject(new AppError('Network timeout', 'network', 'medium'))
-      }, timeoutMs)
+        unsubscribe();
+        reject(new AppError('Network timeout', 'network', 'medium'));
+      }, timeoutMs);
 
-      const unsubscribe = NetInfo.addEventListener((state) => {
+      const unsubscribe = NetInfo.addEventListener(state => {
         if (state.isConnected && state.isInternetReachable) {
-          clearTimeout(timeout)
-          unsubscribe()
-          resolve(true)
+          clearTimeout(timeout);
+          unsubscribe();
+          resolve(true);
         }
-      })
-    })
-  }
+      });
+    });
+  };
 
   return {
     networkState,
@@ -90,14 +90,14 @@ export const useNetworkStatus = () => {
     isOffline: !isOnline,
     createNetworkError,
     waitForNetwork,
-  }
-}
+  };
+};
 
 /**
  * Hook for network-aware operations
  */
 export const useNetworkAwareOperation = () => {
-  const { isOnline, createNetworkError, waitForNetwork } = useNetworkStatus()
+  const { isOnline, createNetworkError, waitForNetwork } = useNetworkStatus();
 
   /**
    * Execute operation only when online
@@ -105,29 +105,29 @@ export const useNetworkAwareOperation = () => {
   const executeWhenOnline = async <T>(
     operation: () => Promise<T>,
     options: {
-      waitForNetwork?: boolean
-      waitTimeoutMs?: number
+      waitForNetwork?: boolean;
+      waitTimeoutMs?: number;
     } = {}
   ): Promise<T> => {
-    const { waitForNetwork: shouldWait = false, waitTimeoutMs = 10000 } = options
+    const { waitForNetwork: shouldWait = false, waitTimeoutMs = 10000 } = options;
 
     if (!isOnline) {
       if (shouldWait) {
         try {
-          await waitForNetwork(waitTimeoutMs)
+          await waitForNetwork(waitTimeoutMs);
         } catch (error) {
-          throw createNetworkError()
+          throw createNetworkError();
         }
       } else {
-        throw createNetworkError()
+        throw createNetworkError();
       }
     }
 
-    return operation()
-  }
+    return operation();
+  };
 
   return {
     executeWhenOnline,
     isOnline,
-  }
-}
+  };
+};
