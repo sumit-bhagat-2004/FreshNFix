@@ -11,13 +11,16 @@ export interface PhoneNumber {
   isValid: boolean;
 }
 
-// AWS Cognito phone authentication state
-export interface CognitoPhoneAuth {
+// AWS Cognito phone authentication state for CUSTOM_AUTH flow
+export interface PhoneAuthState {
   currentPhone?: PhoneNumber;
   otpSent: boolean;
   isVerifying: boolean;
   verificationAttempts: number;
+  maxAttempts: number;
   cognitoSession?: any; // To store the session object from Cognito
+  challengeName?: string; // CUSTOM_CHALLENGE for OTP
+  challengeParameters?: Record<string, string>; // OTP challenge params
 }
 
 // User data
@@ -35,7 +38,7 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   isInitializing: boolean; // For app startup auth check
-  phoneAuth: CognitoPhoneAuth;
+  phoneAuth: PhoneAuthState;
   error: string | null;
   tokens: {
     accessToken?: string;
@@ -47,7 +50,7 @@ export interface AuthState {
 // Root state (all slices combined)
 export interface RootState {
   auth: AuthState;
-  // api: any; // We'll add this when we set up RTK Query
+  api: any; // RTK Query API slice
 }
 
 export type AppDispatch = any; // Will be typed by the store later

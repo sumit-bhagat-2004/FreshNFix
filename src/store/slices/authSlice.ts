@@ -1,20 +1,19 @@
-/**
- * Authentication Slice - AWS Cognito Native Phone Authentication
- * Uses AWS Cognito's built-in phone number authentication with automatic SMS
+﻿/**
+ * Authentication Slice - AWS Cognito Phone-OTP Authentication
+ * Simplified phone-only authentication with OTP via SMS
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import {
-  signUp,
   signIn,
   confirmSignIn,
   getCurrentUser,
-  signOut as amplifySignOut,
   fetchAuthSession,
+  signOut,
 } from '@aws-amplify/auth';
 import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
 
-import { AuthState, AuthUser, PhoneNumber, CognitoPhoneAuth } from '../types';
+import { AuthState, AuthUser, PhoneNumber } from '../types';
 
 // Initial state
 const initialState: AuthState = {
@@ -26,6 +25,7 @@ const initialState: AuthState = {
     otpSent: false,
     isVerifying: false,
     verificationAttempts: 0,
+    maxAttempts: 3,
   },
   error: null,
   tokens: {},
@@ -70,64 +70,59 @@ const mapCognitoToAuthUser = (cognitoUser: any): AuthUser => {
   }
 
   return user;
-}; /**
- * Async Thunks for Cognito Phone Auth
+};
+
+/**
+ * Async Thunks for Simplified Phone-OTP Auth
  */
 
-export const signUpWithPhone = createAsyncThunk(
-  'auth/signUpWithPhone',
-  async ({ phoneNumber, name }: { phoneNumber: string; name?: string }, { rejectWithValue }) => {
+export const signInWithPhone = createAsyncThunk(
+  'auth/signInWithPhone',
+  async ({ phone }: { phone: string }, { rejectWithValue }) => {
     try {
-      const parsedPhone = parsePhoneString(phoneNumber);
+      const parsedPhone = parsePhoneString(phone);
       if (!parsedPhone?.isValid) throw new Error('Invalid phone number');
 
-      await signUp({
-        username: parsedPhone.e164Format,
-        password: `TempPass${Date.now()}!`, // A temporary, random password
-        options: {
-          userAttributes: {
-            phone_number: parsedPhone.e164Format,
-            ...(name && { name }),
-          },
-        },
-      });
+      // This triggers CUSTOM_CHALLENGE and sends SMS automatically
+      const signInResult = await signIn({ username: parsedPhone.e164Format });
 
-      // After sign up, we immediately sign in to trigger the OTP flow
-      const signInResult = await signIn({
-        username: parsedPhone.e164Format,
-        options: {
-          authFlowType: 'CUSTOM_WITH_SRP',
-        },
-      });
+      // For CUSTOM_AUTH, we get a session with challenge info
+      const session = (signInResult as any).session;
+      const challengeName = session?.challengeName;
+      const challengeParameters = session?.challengeParameters;
 
-      return { phone: parsedPhone, signInResult };
+      return {
+        session,
+        phone: parsedPhone,
+        challengeName,
+        challengeParameters,
+      };
     } catch (error: any) {
       return rejectWithValue(error.message);
     }
   }
 );
 
-export const confirmSignUp = createAsyncThunk(
-  'auth/confirmSignUp',
-  async ({ confirmationCode }: { confirmationCode: string }, { rejectWithValue }) => {
+export const confirmOtp = createAsyncThunk(
+  'auth/confirmOtp',
+  async ({ code }: { code: string }, { rejectWithValue }) => {
     try {
-      const confirmResult = await confirmSignIn({
-        challengeResponse: confirmationCode,
-      });
+      // Use confirmSignIn to verify the OTP for CUSTOM_AUTH flow
+      const result = await confirmSignIn({ challengeResponse: code });
 
-      if (confirmResult.isSignedIn) {
+      if (result.isSignedIn) {
         const user = await getCurrentUser();
-        const session = await fetchAuthSession();
-
         const authUser = mapCognitoToAuthUser(user);
+        const authSession = await fetchAuthSession();
         const tokens = {
-          accessToken: session.tokens?.accessToken.toString() || '',
-          idToken: session.tokens?.idToken?.toString() || '',
+          accessToken: authSession.tokens?.accessToken?.toString() || '',
+          idToken: authSession.tokens?.idToken?.toString() || '',
+          refreshToken: '', // Refresh token not directly available in v6
         };
 
         return { user: authUser, tokens };
       } else {
-        throw new Error('Sign in not completed');
+        throw new Error('Authentication failed');
       }
     } catch (error: any) {
       return rejectWithValue(error.message);
@@ -142,13 +137,11 @@ export const checkAuthStatus = createAsyncThunk(
       const user = await getCurrentUser();
       const session = await fetchAuthSession();
 
-      if (!session.tokens) throw new Error('Session expired');
-
       const authUser = mapCognitoToAuthUser(user);
       const tokens = {
-        accessToken: session.tokens.accessToken.toString(),
-        idToken: session.tokens.idToken?.toString() || '',
-        refreshToken: '', // Refresh token is handled internally by Amplify
+        accessToken: session.tokens?.accessToken?.toString() || '',
+        idToken: session.tokens?.idToken?.toString() || '',
+        refreshToken: '', // Refresh token not directly available in v6
       };
       return { user: authUser, tokens };
     } catch (error) {
@@ -157,9 +150,9 @@ export const checkAuthStatus = createAsyncThunk(
   }
 );
 
-export const signOut = createAsyncThunk('auth/signOut', async (_, { rejectWithValue }) => {
+export const signOutUser = createAsyncThunk('auth/signOut', async (_, { rejectWithValue }) => {
   try {
-    await amplifySignOut();
+    await signOut();
     return true;
   } catch (error: any) {
     return rejectWithValue(error.message);
@@ -178,11 +171,11 @@ const authSlice = createSlice({
   extraReducers: builder => {
     // Shared pending state
     builder
-      .addCase(signUpWithPhone.pending, state => {
+      .addCase(signInWithPhone.pending, state => {
         state.isLoading = true;
         state.error = null;
       })
-      .addCase(confirmSignUp.pending, state => {
+      .addCase(confirmOtp.pending, state => {
         state.phoneAuth.isVerifying = true;
         state.isLoading = true;
         state.error = null;
@@ -190,17 +183,17 @@ const authSlice = createSlice({
       .addCase(checkAuthStatus.pending, state => {
         state.isInitializing = true;
       })
-      .addCase(signOut.pending, state => {
+      .addCase(signOutUser.pending, state => {
         state.isLoading = true;
       });
 
     // Shared rejected state
     builder
-      .addCase(signUpWithPhone.rejected, (state, action) => {
+      .addCase(signInWithPhone.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       })
-      .addCase(confirmSignUp.rejected, (state, action) => {
+      .addCase(confirmOtp.rejected, (state, action) => {
         state.isLoading = false;
         state.phoneAuth.isVerifying = false;
         state.phoneAuth.verificationAttempts += 1;
@@ -211,7 +204,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.user = null;
       })
-      .addCase(signOut.rejected, (state, action) => {
+      .addCase(signOutUser.rejected, (state, action) => {
         // Still log out locally even if server call fails
         state.isLoading = false;
         state.isAuthenticated = false;
@@ -221,15 +214,17 @@ const authSlice = createSlice({
       });
 
     // Sign Up Fulfilled
-    builder.addCase(signUpWithPhone.fulfilled, (state, action) => {
+    builder.addCase(signInWithPhone.fulfilled, (state, action) => {
       state.isLoading = false;
       state.phoneAuth.otpSent = true;
       state.phoneAuth.currentPhone = action.payload.phone;
-      // Note: signInResult is stored for potential future use
+      state.phoneAuth.cognitoSession = action.payload.session;
+      state.phoneAuth.challengeName = action.payload.challengeName;
+      state.phoneAuth.challengeParameters = action.payload.challengeParameters;
     });
 
     // Confirm Sign Up / Login Fulfilled
-    builder.addCase(confirmSignUp.fulfilled, (state, action) => {
+    builder.addCase(confirmOtp.fulfilled, (state, action) => {
       state.isLoading = false;
       state.isAuthenticated = true;
       state.user = action.payload.user;
@@ -246,7 +241,7 @@ const authSlice = createSlice({
     });
 
     // Sign Out Fulfilled
-    builder.addCase(signOut.fulfilled, state => {
+    builder.addCase(signOutUser.fulfilled, state => {
       state.isLoading = false;
       state.isAuthenticated = false;
       state.user = null;

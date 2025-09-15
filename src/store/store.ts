@@ -16,8 +16,9 @@ import {
 } from 'redux-persist';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Import our auth slice
+// Import our auth slice and API slice
 import authReducer from './slices/authSlice';
+import apiReducer from './apiSlice';
 
 // Persistence configuration
 const persistConfig = {
@@ -30,6 +31,7 @@ const persistConfig = {
 
 const rootReducer = combineReducers({
   auth: authReducer,
+  api: apiReducer,
 });
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);
