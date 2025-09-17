@@ -21,6 +21,8 @@ export interface PhoneAuthState {
   cognitoSession?: any; // To store the session object from Cognito
   challengeName?: string; // CUSTOM_CHALLENGE for OTP
   challengeParameters?: Record<string, string>; // OTP challenge params
+  isNewUser?: boolean; // Track if this is a new user signup flow
+  userId?: string | undefined; // For signup flow
 }
 
 // User data
@@ -47,9 +49,19 @@ export interface AuthState {
   };
 }
 
+// Sign up state
+export interface SignUpState {
+  isLoading: boolean;
+  error: string | null;
+  isSignUpComplete: boolean;
+  phoneNumber: string | null;
+  userId: string | null;
+}
+
 // Root state (all slices combined)
 export interface RootState {
   auth: AuthState;
+  signUp: SignUpState;
   api: any; // RTK Query API slice
 }
 

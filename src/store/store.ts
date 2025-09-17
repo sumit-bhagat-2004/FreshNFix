@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Import our auth slice and API slice
 import authReducer from './slices/authSlice';
+import signUpReducer from './slices/signUpSlice';
 import apiReducer from './apiSlice';
 
 // Persistence configuration
@@ -25,12 +26,13 @@ const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
   version: 1,
-  // Only persist the 'auth' slice
+  // Only persist the 'auth' slice (not signUp for security)
   whitelist: ['auth'],
 };
 
 const rootReducer = combineReducers({
   auth: authReducer,
+  signUp: signUpReducer,
   api: apiReducer,
 });
 

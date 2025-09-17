@@ -11,7 +11,7 @@ export const awsConfig = {
     userPoolId: 'ap-south-1_EZ1jjRk39',
 
     // Replace with your App Client ID
-    userPoolClientId: '4jl1r5gh7ajhfg0ait94r47tso',
+    userPoolClientId: '74tk9q0mqp5reptso2bf1b6d8u',
 
     // This is the key change for the new CUSTOM_AUTH flow
     authenticationFlowType: 'CUSTOM_AUTH',

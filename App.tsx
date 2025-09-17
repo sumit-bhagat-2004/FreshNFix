@@ -12,7 +12,7 @@ import { initializeAmplify } from './src/utils/amplify-init';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { LoadingProvider } from './src/contexts/LoadingContext';
 import { GlobalErrorBoundary } from './src/components/ErrorBoundary/GlobalErrorBoundary';
-import { RootNavigator } from './src/navigation/RootNavigator';
+import AppNavigator from './src/navigation/AppNavigator';
 
 // Initialize AWS Amplify as soon as the app loads
 initializeAmplify();
@@ -30,7 +30,7 @@ const App: React.FC = () => {
             {/* Provide the global loading overlay */}
             <LoadingProvider>
               {/* Render the main navigation system */}
-              <RootNavigator />
+              <AppNavigator />
             </LoadingProvider>
           </GlobalErrorBoundary>
         </ThemeProvider>

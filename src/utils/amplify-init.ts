@@ -17,7 +17,7 @@ export const initializeAmplify = async (): Promise<boolean> => {
       throw new Error('Invalid AWS configuration');
     }
 
-    // Configure only the Auth category for phone authentication
+    // Configure only the Auth category for phone authentication with CUSTOM_AUTH
     Amplify.configure({
       Auth: {
         Cognito: {

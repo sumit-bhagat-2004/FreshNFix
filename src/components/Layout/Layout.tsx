@@ -129,7 +129,7 @@ interface CardProps extends Omit<LayoutProps, 'style'> {
   elevation?: 'none' | 'light' | 'medium' | 'heavy';
   backgroundColor?: keyof Theme['colors'];
   borderRadius?: keyof Theme['borderRadius'] | number;
-  style?: ViewStyle;
+  style?: ViewStyle | ViewStyle[];
   onPress?: () => void;
 }
 
@@ -222,11 +222,8 @@ export const SafeLayout: React.FC<SafeLayoutProps> = ({
     [theme.colors.background]
   );
 
-  // In a real app, you'd use the SafeAreaView component from react-native-safe-area-context
-  // for more granular control. For this guide, we'll keep it simple.
-
   return (
-    <SafeAreaView style={[safeStyle, style]}>
+    <SafeAreaView style={[safeStyle, style]} edges={edges}>
       <Layout {...props} />
     </SafeAreaView>
   );

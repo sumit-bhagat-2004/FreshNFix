@@ -23,7 +23,7 @@ const baseQuery = fetchBaseQuery({
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
-  endpoints: (builder) => ({
+  endpoints: builder => ({
     // Example endpoint for user profile (can be expanded)
     getUserProfile: builder.query({
       query: () => ({
@@ -34,7 +34,7 @@ export const apiSlice = createApi({
 
     // Example endpoint for updating user profile
     updateUserProfile: builder.mutation({
-      query: (profileData) => ({
+      query: profileData => ({
         url: '/user/profile',
         method: 'PUT',
         body: profileData,
@@ -48,10 +48,7 @@ export const apiSlice = createApi({
 });
 
 // Export hooks for usage in components
-export const {
-  useGetUserProfileQuery,
-  useUpdateUserProfileMutation,
-} = apiSlice;
+export const { useGetUserProfileQuery, useUpdateUserProfileMutation } = apiSlice;
 
 // Export the reducer
 export default apiSlice.reducer;

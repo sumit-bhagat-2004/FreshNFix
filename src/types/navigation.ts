@@ -6,7 +6,6 @@
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import type { DrawerScreenProps } from '@react-navigation/drawer';
 import type { CompositeScreenProps } from '@react-navigation/native';
 
 // Root navigation structure
@@ -40,6 +39,17 @@ export type HomeStackParamList = {
   };
 };
 
+// Auth stack for authentication flow
+export type AuthStackParamList = {
+  AuthLoading: undefined;
+  Onboarding: undefined;
+  PhoneEntry: undefined;
+  OtpVerification: {
+    phoneNumber: string;
+    formattedPhone: string;
+  };
+};
+
 // Screen prop types for type-safe navigation
 export type RootStackScreenProps<Screen extends keyof RootStackParamList> = NativeStackScreenProps<
   RootStackParamList,
@@ -54,6 +64,12 @@ export type MainTabScreenProps<Screen extends keyof MainTabParamList> = Composit
 export type HomeStackScreenProps<Screen extends keyof HomeStackParamList> = CompositeScreenProps<
   NativeStackScreenProps<HomeStackParamList, Screen>,
   MainTabScreenProps<'HomeTab'>
+>;
+
+// Auth stack screen props for type-safe navigation
+export type AuthStackScreenProps<Screen extends keyof AuthStackParamList> = NativeStackScreenProps<
+  AuthStackParamList,
+  Screen
 >;
 
 // Global navigation prop type (accessible from any screen)
