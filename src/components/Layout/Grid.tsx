@@ -25,10 +25,9 @@ export function ResponsiveGrid<T>({
   minItemWidth = 150,
   maxItemWidth = 300,
   spacing = 'md',
-  aspectRatio = 1,
   style,
   ...props
-}: ResponsiveGridProps<T>) {
+}: ResponsiveGridProps<T>): React.ReactElement {
   const { theme } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
 

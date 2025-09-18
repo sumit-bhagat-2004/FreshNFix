@@ -130,7 +130,7 @@ export const useAsyncOperation = <T = any, E = Error>(
   const [status, setStatus] = useState<LoadingState>('idle');
 
   const execute = useCallback(
-    async (...args: any[]) => {
+    async (...args: any[]): Promise<T> => {
       setStatus('loading');
       setError(null);
       setData(null);

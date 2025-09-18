@@ -14,13 +14,14 @@ import {
 import PhoneInput from 'react-native-phone-number-input';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useAppDispatch, useAuth, usePhoneAuth } from '../../hooks/redux';
-import { authenticateWithPhone, clearError } from '../../store/slices/authSlice';
+import { authenticateWithPhone, clearError, setAuthStep } from '../../store/slices/authSlice';
 import { Typography, Heading1, BodyText } from '../../components/Typography/Typography';
 import { Layout, Column, Card, Center } from '../../components/Layout/Layout';
 import { Spinner } from '../../components/Loading/LoadingComponents';
 import { useTheme } from '../../contexts/ThemeContext';
 import { AuthStackParamList } from '../../types/navigation';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { AuthResult } from '../../utils/authHelpers';
 
 type PhoneEntryNavigationProp = NativeStackScreenProps<AuthStackParamList, 'PhoneEntry'>;
 
@@ -33,6 +34,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
   const [phoneNumber, setPhoneNumber] = useState('');
   const [formattedPhone, setFormattedPhone] = useState('');
   const [isValidPhone, setIsValidPhone] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
 
   const phoneInputRef = useRef<PhoneInput>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -48,12 +50,15 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
 
   useEffect(() => {
     if (phoneAuthState.otpSent) {
+      // Navigate to OTP screen with the appropriate flow type
+      const flowType = phoneAuthState.userId ? 'VERIFY_PHONE' : 'ENTER_OTP';
       navigation.navigate('OtpVerification', {
         phoneNumber: phoneNumber,
         formattedPhone: formattedPhone,
+        flowType: flowType,
       });
     }
-  }, [phoneAuthState.otpSent, navigation, phoneNumber, formattedPhone]);
+  }, [phoneAuthState.otpSent, phoneAuthState.userId, navigation, phoneNumber, formattedPhone]);
 
   const handleContinue = async (): Promise<void> => {
     if (!isValidPhone || !formattedPhone) {
@@ -61,11 +66,51 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       return;
     }
 
+    setStatusMessage('');
+
     try {
-      // Use seamless authentication - handles both signin and signup automatically
-      await dispatch(authenticateWithPhone({ phone: formattedPhone })).unwrap();
+      console.log('📱 [PhoneEntry] Starting authentication for:', formattedPhone);
+      setStatusMessage('Checking your phone number...');
+
+      // Use the new comprehensive authentication flow
+      const result = (await dispatch(authenticateWithPhone(formattedPhone)).unwrap()) as AuthResult;
+
+      console.log('📱 [PhoneEntry] Authentication result:', result);
+
+      if (result.success) {
+        if (result.step === 'ENTER_OTP') {
+          setStatusMessage('OTP sent! Check your messages.');
+          // Store auth step info for the OTP screen
+          dispatch(
+            setAuthStep({
+              step: result.step,
+              phoneNumber: formattedPhone,
+              userId: result.userId,
+            })
+          );
+        } else if (result.step === 'VERIFY_PHONE') {
+          setStatusMessage('Account created! Please verify your phone number.');
+          // Store auth step info for the verification screen
+          dispatch(
+            setAuthStep({
+              step: result.step,
+              phoneNumber: formattedPhone,
+              userId: result.userId,
+            })
+          );
+        }
+
+        // Success message will show briefly before navigation
+        setTimeout(() => setStatusMessage(''), 2000);
+      } else {
+        throw new Error(result.error || 'Authentication failed');
+      }
     } catch (err: any) {
-      Alert.alert('Authentication Failed', err || 'Please check your phone number and try again.');
+      console.error('📱 [PhoneEntry] Authentication error:', err);
+      setStatusMessage('');
+
+      const errorMessage = err?.message || err || 'Please check your phone number and try again.';
+      Alert.alert('Authentication Failed', errorMessage);
     }
   };
 
@@ -132,6 +177,14 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                   <Card backgroundColor="error" style={styles.errorCard}>
                     <BodyText color="white" style={styles.errorText}>
                       {error}
+                    </BodyText>
+                  </Card>
+                )}
+
+                {statusMessage && !error && (
+                  <Card backgroundColor="success" style={styles.statusCard}>
+                    <BodyText color="white" style={styles.statusText}>
+                      {statusMessage}
                     </BodyText>
                   </Card>
                 )}
@@ -212,6 +265,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   errorText: {
+    textAlign: 'center',
+  },
+  statusCard: {
+    padding: 12,
+    borderRadius: 8,
+  },
+  statusText: {
     textAlign: 'center',
   },
   continueButton: {

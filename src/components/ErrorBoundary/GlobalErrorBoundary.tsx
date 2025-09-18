@@ -5,7 +5,7 @@
  */
 
 import React, { ErrorInfo, ReactNode } from 'react';
-import { Alert, BackHandler, Platform } from 'react-native';
+import { Alert, BackHandler, Platform, StyleSheet } from 'react-native';
 import { ErrorBoundary as ReactErrorBoundary } from 'react-error-boundary';
 import crashlytics from '@react-native-firebase/crashlytics';
 import { AppError, wrapError } from '../../utils/AppError';
@@ -25,13 +25,13 @@ interface ErrorFallbackProps {
 const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary }) => {
   const appError = error instanceof AppError ? error : wrapError(error, 'javascript', 'high');
 
-  const handleRestart = () => {
+  const handleRestart = (): void => {
     Alert.alert('Restart App', 'This will restart the application to recover from the error.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Restart',
         style: 'destructive',
-        onPress: () => {
+        onPress: (): void => {
           resetErrorBoundary();
           // In a real app, you might use a library like react-native-restart
           if (Platform.OS === 'android') {
@@ -42,11 +42,11 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
     ]);
   };
 
-  const handleRetry = () => {
+  const handleRetry = (): void => {
     resetErrorBoundary();
   };
 
-  const handleReport = () => {
+  const handleReport = (): void => {
     Alert.alert(
       'Report Problem',
       'Error details have been automatically sent to our team for investigation.',
@@ -55,23 +55,20 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
   };
 
   return (
-    <Layout
-      padding="lg"
-      style={{ flex: 1, backgroundColor: '#FFFFFF' /* A safe fallback color */ }}
-    >
-      <Center style={{ flex: 1 }}>
-        <Card elevation="medium" style={{ maxWidth: 400, width: '100%' }}>
+    <Layout padding="lg" style={styles.layout}>
+      <Center style={styles.center}>
+        <Card elevation="medium" style={styles.errorCard}>
           {/* Error Icon and Title */}
-          <Center style={{ marginBottom: 24 }}>
-            <Typography variant="h1" style={{ fontSize: 48, marginBottom: 16 }}>
+          <Center style={styles.iconCenter}>
+            <Typography variant="h1" style={styles.errorIcon}>
               😵
             </Typography>
-            <Heading2 style={{ textAlign: 'center' }}>Oops! Something went wrong</Heading2>
+            <Heading2 style={styles.errorTitle}>Oops! Something went wrong</Heading2>
           </Center>
 
           {/* Error Details */}
-          <Column gap="sm" style={{ marginBottom: 24 }}>
-            <BodyText style={{ textAlign: 'center' }} color="textSecondary">
+          <Column gap="sm" style={styles.errorDetails}>
+            <BodyText style={styles.errorMessage} color="textSecondary">
               {appError.retryable
                 ? "Don't worry, this can usually be fixed by trying again."
                 : "We've encountered an unexpected problem."}
@@ -79,15 +76,15 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
 
             {/* Show error type and code if available */}
             {appError.code && (
-              <Caption style={{ textAlign: 'center' }} color="textSecondary">
+              <Caption style={styles.errorCode} color="textSecondary">
                 Error Code: {appError.code}
               </Caption>
             )}
 
             {/* Development mode: show detailed error */}
             {__DEV__ && (
-              <Card backgroundColor="error" style={{ marginTop: 16, padding: 12 }}>
-                <Typography variant="caption" color="white" style={{ fontFamily: 'monospace' }}>
+              <Card backgroundColor="error" style={styles.devErrorCard}>
+                <Typography variant="caption" color="white" style={styles.devErrorText}>
                   {appError.message}
                 </Typography>
               </Card>
@@ -98,11 +95,7 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
           <Column gap="sm">
             {/* Retry button (only for retryable errors) */}
             {appError.retryable && (
-              <Card
-                backgroundColor="primary"
-                style={{ padding: 16, alignItems: 'center' }}
-                onPress={handleRetry}
-              >
+              <Card backgroundColor="primary" style={styles.retryButton} onPress={handleRetry}>
                 <Typography variant="button" color="white">
                   🔄 Try Again
                 </Typography>
@@ -110,27 +103,14 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
             )}
 
             {/* Report button */}
-            <Card
-              backgroundColor="surface"
-              style={{
-                padding: 16,
-                alignItems: 'center',
-                borderWidth: 1,
-                borderColor: 'rgba(0,0,0,0.1)',
-              }}
-              onPress={handleReport}
-            >
+            <Card backgroundColor="surface" style={styles.reportButton} onPress={handleReport}>
               <Typography variant="button" color="textSecondary">
                 📧 Report Problem
               </Typography>
             </Card>
 
             {/* Restart button (last resort) */}
-            <Card
-              backgroundColor="error"
-              style={{ padding: 16, alignItems: 'center' }}
-              onPress={handleRestart}
-            >
+            <Card backgroundColor="error" style={styles.restartButton} onPress={handleRestart}>
               <Typography variant="button" color="white">
                 🔄 Restart App
               </Typography>
@@ -139,7 +119,7 @@ const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorBoundary
 
           {/* Footer message */}
           <Spacer size="md" />
-          <Caption style={{ textAlign: 'center' }} color="textSecondary">
+          <Caption style={styles.footerMessage} color="textSecondary">
             Error details have been automatically reported to help us fix this issue.
           </Caption>
         </Card>
@@ -157,7 +137,7 @@ interface GlobalErrorBoundaryProps {
 }
 
 export const GlobalErrorBoundary: React.FC<GlobalErrorBoundaryProps> = ({ children }) => {
-  const handleError = (error: Error, info: ErrorInfo) => {
+  const handleError = (error: Error, info: ErrorInfo): void => {
     const appError =
       error instanceof AppError
         ? error
@@ -199,30 +179,28 @@ interface FeatureErrorBoundaryProps extends ErrorBoundaryProps {
   featureName: string;
 }
 
-export const FeatureErrorBoundary: React.FC<FeatureErrorBoundaryProps> = ({
-  children,
-  featureName,
-  fallback,
-  onError,
-  ...props
-}) => {
-  const defaultFallback = ({
-    resetErrorBoundary,
-  }: {
-    error: Error;
-    resetErrorBoundary: () => void;
-  }) => (
+const FeatureFallbackWrapper: React.FC<{
+  error: Error;
+  resetErrorBoundary: () => void;
+  fallback?: React.ReactNode;
+  featureName: string;
+}> = ({ error: _error, resetErrorBoundary, fallback, featureName }) => {
+  if (fallback) {
+    return <>{fallback}</>;
+  }
+
+  return (
     <Layout padding="md">
-      <Card elevation="light" style={{ alignItems: 'center', padding: 24 }}>
-        <Typography variant="h4" style={{ marginBottom: 8 }}>
+      <Card elevation="light" style={styles.featureErrorCard}>
+        <Typography variant="h4" style={styles.featureErrorTitle}>
           ⚠️ {featureName} Error
         </Typography>
-        <BodyText style={{ textAlign: 'center', marginBottom: 16 }} color="textSecondary">
+        <BodyText style={styles.featureErrorMessage} color="textSecondary">
           This feature encountered a problem, but the rest of the app is still working.
         </BodyText>
         <Card
           backgroundColor="primary"
-          style={{ padding: 12, paddingHorizontal: 24 }}
+          style={styles.featureRetryButton}
           onPress={resetErrorBoundary}
         >
           <Typography variant="button" color="white">
@@ -232,8 +210,35 @@ export const FeatureErrorBoundary: React.FC<FeatureErrorBoundaryProps> = ({
       </Card>
     </Layout>
   );
+};
 
-  const handleFeatureError = (error: Error, info: ErrorInfo) => {
+const createFeatureErrorFallback = (
+  fallback: React.ReactNode | undefined,
+  featureName: string
+): React.FC<{ error: Error; resetErrorBoundary: () => void }> => {
+  const FeatureErrorFallback: React.FC<{ error: Error; resetErrorBoundary: () => void }> = ({
+    error,
+    resetErrorBoundary,
+  }) => (
+    <FeatureFallbackWrapper
+      error={error}
+      resetErrorBoundary={resetErrorBoundary}
+      fallback={fallback}
+      featureName={featureName}
+    />
+  );
+
+  return FeatureErrorFallback;
+};
+
+export const FeatureErrorBoundary: React.FC<FeatureErrorBoundaryProps> = ({
+  children,
+  featureName,
+  fallback,
+  onError,
+  ...props
+}) => {
+  const handleFeatureError = (error: Error, info: ErrorInfo): void => {
     const appError = wrapError(error, 'javascript', 'medium', {
       feature: featureName,
       componentStack: info.componentStack || '',
@@ -251,7 +256,7 @@ export const FeatureErrorBoundary: React.FC<FeatureErrorBoundaryProps> = ({
 
   return (
     <ReactErrorBoundary
-      FallbackComponent={fallback ? () => <>{fallback}</> : defaultFallback}
+      FallbackComponent={createFeatureErrorFallback(fallback, featureName)}
       onError={handleFeatureError}
       {...props}
     >
@@ -265,3 +270,93 @@ export const FeatureErrorBoundary: React.FC<FeatureErrorBoundaryProps> = ({
  * Note: useErrorHandler is not available in react-error-boundary v4+
  * Use the resetErrorBoundary function from the FallbackComponent instead
  */
+
+const styles = StyleSheet.create({
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: '#f8f9fa',
+  },
+  errorCard: {
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'center',
+    padding: 24,
+  },
+  errorTitle: {
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  errorActions: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+  },
+  retryButton: {
+    flex: 1,
+    padding: 12,
+    alignItems: 'center',
+  },
+  reportButton: {
+    flex: 1,
+    padding: 12,
+    alignItems: 'center',
+  },
+  restartButton: {
+    flex: 1,
+    padding: 12,
+    alignItems: 'center',
+  },
+  featureErrorCard: {
+    alignItems: 'center',
+    padding: 24,
+  },
+  featureErrorTitle: {
+    marginBottom: 8,
+  },
+  featureErrorMessage: {
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  featureRetryButton: {
+    padding: 12,
+    paddingHorizontal: 24,
+  },
+  layout: {
+    flex: 1,
+  },
+  center: {
+    alignItems: 'center',
+  },
+  iconCenter: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  errorIcon: {
+    fontSize: 48,
+  },
+  errorDetails: {
+    alignItems: 'center',
+  },
+  errorCode: {
+    fontFamily: 'monospace',
+  },
+  devErrorCard: {
+    padding: 8,
+    marginTop: 8,
+  },
+  devErrorText: {
+    fontFamily: 'monospace',
+    fontSize: 12,
+  },
+  footerMessage: {
+    textAlign: 'center',
+    marginTop: 16,
+  },
+});

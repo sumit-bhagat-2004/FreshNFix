@@ -4,11 +4,10 @@
  */
 
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { HomeStackScreenProps } from '../types/navigation';
-import { Typography, Heading1, BodyText } from '../components/Typography/Typography';
+import { Heading1, BodyText } from '../components/Typography/Typography';
 import { Center } from '../components/Layout/Layout';
-import { useTheme } from '../contexts/ThemeContext';
 
 /**
  * A generic screen component for our demos
@@ -17,10 +16,9 @@ const DemoScreen: React.FC<{
   title: string;
   children?: React.ReactNode;
 }> = ({ title, children }) => {
-  const { theme } = useTheme();
   return (
-    <Center style={{ flex: 1, backgroundColor: theme.colors.background, padding: 16 }}>
-      <Heading1 style={{ marginBottom: 16, textAlign: 'center' }}>{title}</Heading1>
+    <Center style={styles.demoContainer}>
+      <Heading1 style={styles.demoTitle}>{title}</Heading1>
       {children}
     </Center>
   );
@@ -53,3 +51,14 @@ export const ProfileScreen: React.FC = () => <DemoScreen title="👤 Profile" />
 // A modal screen
 export const ProductDetailsScreen: React.FC = () => <DemoScreen title="Product Details Modal" />;
 export const SettingsScreen: React.FC = () => <DemoScreen title="Settings Modal" />;
+
+const styles = StyleSheet.create({
+  demoContainer: {
+    flex: 1,
+    padding: 16,
+  },
+  demoTitle: {
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+});

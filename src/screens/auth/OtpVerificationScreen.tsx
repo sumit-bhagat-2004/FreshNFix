@@ -93,7 +93,13 @@ const OtpVerificationScreen: React.FC = () => {
 
     try {
       // Use the 'confirmOtp' thunk from your authSlice
-      await dispatch(confirmOtp({ code })).unwrap();
+      await dispatch(
+        confirmOtp({
+          code,
+          phoneNumber: formattedPhone,
+          flowType: 'ENTER_OTP',
+        })
+      ).unwrap();
     } catch (err: any) {
       setOtp(''); // Clear input on error
       Alert.alert('Invalid Code', `The code you entered is incorrect. Please try again.`);
@@ -104,7 +110,7 @@ const OtpVerificationScreen: React.FC = () => {
     if (!canResend) return;
     try {
       // To resend, we call 'authenticateWithPhone' again, as defined in your authSlice
-      await dispatch(authenticateWithPhone({ phone: formattedPhone })).unwrap();
+      await dispatch(authenticateWithPhone(formattedPhone)).unwrap();
       setOtp('');
       startResendTimer();
       Alert.alert('Code Sent', `A new verification code has been sent to ${formattedPhone}.`);

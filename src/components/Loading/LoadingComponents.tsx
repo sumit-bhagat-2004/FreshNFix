@@ -4,11 +4,11 @@
  * Integrated with theme system and typography
  */
 
-import React, { useEffect, useState } from 'react';
-import { View, Animated, Easing, ActivityIndicator, Pressable, Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Animated, Easing, ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Typography, BodyText, Caption } from '../Typography/Typography';
-import { Column, Row, Center, Card } from '../Layout/Layout';
+import { Column, Center, Card } from '../Layout/Layout';
 import { LoadingConfig } from '../../types/errorBoundary';
 import { Theme } from '../../types/theme';
 
@@ -29,7 +29,7 @@ export const Spinner: React.FC<SpinnerProps> = ({ size = 'large', color = 'prima
     <Column gap="md" align="center">
       <ActivityIndicator size={size} color={theme.colors[color]} animating={true} />
       {message && (
-        <BodyText style={{ textAlign: 'center' }} color="textSecondary">
+        <BodyText style={styles.spinnerMessage} color="textSecondary">
           {message}
         </BodyText>
       )}
@@ -72,35 +72,38 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   return (
     <Column gap="sm">
       {/* Progress message */}
-      {message && <BodyText style={{ textAlign: 'center' }}>{message}</BodyText>}
+      {message && <BodyText style={styles.progressMessage}>{message}</BodyText>}
 
       {/* Progress bar container */}
       <View
-        style={{
-          height: 8,
-          backgroundColor: theme.colors[backgroundColor],
-          borderRadius: theme.borderRadius.sm,
-          overflow: 'hidden',
-        }}
+        style={[
+          styles.progressBarContainer,
+          {
+            backgroundColor: theme.colors[backgroundColor],
+            borderRadius: theme.borderRadius.sm,
+          },
+        ]}
       >
         {/* Progress bar fill */}
         <Animated.View
-          style={{
-            height: '100%',
-            backgroundColor: theme.colors[color],
-            borderRadius: theme.borderRadius.sm,
-            width: animatedProgress.interpolate({
-              inputRange: [0, 100],
-              outputRange: ['0%', '100%'],
-              extrapolate: 'clamp',
-            }),
-          }}
+          style={[
+            styles.progressBarFill,
+            {
+              backgroundColor: theme.colors[color],
+              borderRadius: theme.borderRadius.sm,
+              width: animatedProgress.interpolate({
+                inputRange: [0, 100],
+                outputRange: ['0%', '100%'],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}
         />
       </View>
 
       {/* Percentage display */}
       {showPercentage && (
-        <Caption style={{ textAlign: 'center' }} color="textSecondary">
+        <Caption style={styles.progressPercentage} color="textSecondary">
           {Math.round(progress)}%
         </Caption>
       )}
@@ -150,7 +153,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 
     pulse.start();
 
-    return () => pulse.stop();
+    return (): void => pulse.stop();
   }, [animated, fadeAnim]);
 
   const radiusValue =
@@ -158,13 +161,16 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 
   return (
     <Animated.View
-      style={{
-        width: width as any,
-        height,
-        backgroundColor: theme.colors.border,
-        borderRadius: radiusValue,
-        opacity: animated ? fadeAnim : 0.3,
-      }}
+      style={[
+        styles.skeleton,
+        {
+          width: width as any,
+          height,
+          backgroundColor: theme.colors.border,
+          borderRadius: radiusValue,
+        },
+        animated ? { opacity: fadeAnim } : styles.skeletonAnimated,
+      ]}
     />
   );
 };
@@ -185,39 +191,25 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
   onCancel,
   children,
 }) => {
-  const { theme, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
 
   if (!show) {
     return <>{children}</>;
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.loadingOverlay}>
       {/* Background content (dimmed) */}
-      {children && <View style={{ flex: 1, opacity: 0.5 }}>{children}</View>}
+      {children && <View style={styles.loadingBackground}>{children}</View>}
 
       {/* Loading overlay */}
       <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: isDarkMode ? 'rgba(0, 0, 0, 0.7)' : 'rgba(255, 255, 255, 0.9)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: 24,
-        }}
+        style={[
+          styles.loadingModal,
+          isDarkMode ? styles.loadingModalDark : styles.loadingModalLight,
+        ]}
       >
-        <Card
-          elevation="heavy"
-          style={{
-            minWidth: 200,
-            maxWidth: 300,
-            padding: 32,
-          }}
-        >
+        <Card elevation="heavy" style={styles.loadingCard}>
           <Column gap="lg" align="center">
             {/* Loading indicator */}
             {typeof progress === 'number' ? (
@@ -228,7 +220,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
 
             {/* Cancel button */}
             {allowCancel && onCancel && (
-              <Pressable onPress={onCancel} style={{ marginTop: 24 }}>
+              <Pressable onPress={onCancel} style={styles.cancelButton}>
                 <Typography variant="button" color="textSecondary">
                   Cancel
                 </Typography>
@@ -261,30 +253,26 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onAction,
 }) => {
   return (
-    <Center style={{ flex: 1, padding: 32 }}>
+    <Center style={styles.emptyStateContainer}>
       <Column gap="lg" align="center">
-        <Typography variant="h1" style={{ fontSize: 64 }}>
+        <Typography variant="h1" style={styles.emptyStateIcon}>
           {icon}
         </Typography>
 
         <Column gap="sm" align="center">
-          <Typography variant="h4" style={{ textAlign: 'center' }}>
+          <Typography variant="h4" style={styles.emptyStateTitle}>
             {title}
           </Typography>
 
           {description && (
-            <BodyText style={{ textAlign: 'center' }} color="textSecondary">
+            <BodyText style={styles.emptyStateDescription} color="textSecondary">
               {description}
             </BodyText>
           )}
         </Column>
 
         {actionText && onAction && (
-          <Card
-            backgroundColor="primary"
-            style={{ padding: 16, paddingHorizontal: 32 }}
-            onPress={onAction}
-          >
+          <Card backgroundColor="primary" style={styles.emptyStateAction} onPress={onAction}>
             <Typography variant="button" color="white">
               {actionText}
             </Typography>
@@ -294,3 +282,79 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     </Center>
   );
 };
+
+const styles = StyleSheet.create({
+  spinnerMessage: {
+    textAlign: 'center',
+  },
+  progressMessage: {
+    textAlign: 'center',
+  },
+  progressBarContainer: {
+    height: 8,
+    borderRadius: 4, // Will be overridden by theme
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 4, // Will be overridden by theme
+  },
+  progressPercentage: {
+    textAlign: 'center',
+  },
+  skeleton: {
+    backgroundColor: 'transparent', // Will be overridden by theme
+    borderRadius: 4, // Will be overridden by theme
+  },
+  skeletonAnimated: {
+    opacity: 0.3, // Base opacity for non-animated
+  },
+  loadingOverlay: {
+    flex: 1,
+  },
+  loadingBackground: {
+    flex: 1,
+    opacity: 0.5,
+  },
+  loadingModal: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  loadingModalDark: {
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+  },
+  loadingModalLight: {
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  loadingCard: {
+    minWidth: 200,
+    maxWidth: 300,
+    padding: 32,
+  },
+  cancelButton: {
+    marginTop: 24,
+  },
+  emptyStateContainer: {
+    flex: 1,
+    padding: 32,
+  },
+  emptyStateIcon: {
+    fontSize: 64,
+  },
+  emptyStateTitle: {
+    textAlign: 'center',
+  },
+  emptyStateDescription: {
+    textAlign: 'center',
+  },
+  emptyStateAction: {
+    padding: 16,
+    paddingHorizontal: 32,
+  },
+});

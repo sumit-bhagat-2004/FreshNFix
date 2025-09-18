@@ -11,16 +11,23 @@ import { NetworkState } from '../types/errorBoundary';
 /**
  * Hook for monitoring network connectivity
  */
-export const useNetworkStatus = () => {
+export const useNetworkStatus = (): {
+  networkState: NetworkState;
+  isOnline: boolean;
+  isOffline: boolean;
+  createNetworkError: () => AppError;
+  waitForNetwork: (timeoutMs?: number) => Promise<boolean>;
+} => {
   const [networkState, setNetworkState] = useState<NetworkState>({
     isConnected: true, // Assume connected initially
     type: 'unknown',
     isInternetReachable: true,
   });
 
-  const isOnline = networkState.isConnected && networkState.isInternetReachable;
+  const isOnline =
+    (networkState.isConnected ?? false) && (networkState.isInternetReachable ?? false);
 
-  useEffect(() => {
+  useEffect((): (() => void) => {
     const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
       const newNetworkState: NetworkState = {
         isConnected: state.isConnected ?? false,
@@ -96,7 +103,13 @@ export const useNetworkStatus = () => {
 /**
  * Hook for network-aware operations
  */
-export const useNetworkAwareOperation = () => {
+export const useNetworkAwareOperation = (): {
+  executeWhenOnline: <T>(
+    operation: () => Promise<T>,
+    options?: { waitForNetwork?: boolean; waitTimeoutMs?: number }
+  ) => Promise<T>;
+  isOnline: boolean;
+} => {
   const { isOnline, createNetworkError, waitForNetwork } = useNetworkStatus();
 
   /**

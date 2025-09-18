@@ -47,6 +47,7 @@ export type AuthStackParamList = {
   OtpVerification: {
     phoneNumber: string;
     formattedPhone: string;
+    flowType?: 'VERIFY_PHONE' | 'ENTER_OTP';
   };
 };
 

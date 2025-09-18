@@ -44,16 +44,30 @@ export const breakpoints = {
  * Hook for responsive design
  * Returns current screen category and helpers
  */
-export const useResponsive = () => {
+export const useResponsive = (): {
+  width: number;
+  height: number;
+  screenType: string;
+  isSmall: boolean;
+  isMedium: boolean;
+  isLarge: boolean;
+  isTablet: boolean;
+  isPhone: boolean;
+  aspectRatio: number;
+  isLandscape: boolean;
+  isPortrait: boolean;
+} => {
   const { width, height } = useWindowDimensions();
 
-  const screenType = (() => {
+  const getScreenType = (): string => {
     if (width < breakpoints.small) return 'xs';
     if (width < breakpoints.medium) return 'sm';
     if (width < breakpoints.large) return 'md';
     if (width < breakpoints.xlarge) return 'lg';
     return 'xl';
-  })();
+  };
+
+  const screenType = getScreenType();
 
   return {
     width,
@@ -73,7 +87,19 @@ export const useResponsive = () => {
 /**
  * Generate responsive font sizes based on screen width
  */
-export const getResponsiveFontSizes = (screenWidth: number) => {
+export const getResponsiveFontSizes = (
+  screenWidth: number
+): {
+  h1: number;
+  h2: number;
+  h3: number;
+  h4: number;
+  h5: number;
+  h6: number;
+  body1: number;
+  body2: number;
+  caption: number;
+} => {
   const scale = screenWidth / 375; // Base iPhone width
   const clampedScale = Math.max(0.8, Math.min(1.3, scale)); // Limit scaling
 

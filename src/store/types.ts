@@ -21,7 +21,6 @@ export interface PhoneAuthState {
   cognitoSession?: any; // To store the session object from Cognito
   challengeName?: string; // CUSTOM_CHALLENGE for OTP
   challengeParameters?: Record<string, string>; // OTP challenge params
-  isNewUser?: boolean; // Track if this is a new user signup flow
   userId?: string | undefined; // For signup flow
 }
 
