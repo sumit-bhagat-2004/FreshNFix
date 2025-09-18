@@ -13,8 +13,11 @@ import { ThemeProvider } from './src/contexts/ThemeContext';
 import { LoadingProvider } from './src/contexts/LoadingContext';
 import { GlobalErrorBoundary } from './src/components/ErrorBoundary/GlobalErrorBoundary';
 import AppNavigator from './src/navigation/AppNavigator';
+import { Amplify } from 'aws-amplify';
+import awsConfig from './src/config/aws-config';
 
 // Initialize AWS Amplify as soon as the app loads
+Amplify.configure(awsConfig);
 initializeAmplify();
 
 const App: React.FC = () => {
