@@ -2,7 +2,7 @@
  * Phone Entry Screen - Beautiful phone number input for OTP authentication
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,13 +15,14 @@ import PhoneInput from 'react-native-phone-number-input';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useAppDispatch, useAuth, usePhoneAuth } from '../../hooks/redux';
 import { authenticateWithPhone, clearError, setAuthStep } from '../../store/slices/authSlice';
-import { Typography, Heading1, BodyText } from '../../components/Typography/Typography';
 import { Layout, Column, Card, Center } from '../../components/Layout/Layout';
-import { Spinner } from '../../components/Loading/LoadingComponents';
 import { useTheme } from '../../contexts/ThemeContext';
 import { AuthStackParamList } from '../../types/navigation';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { AuthResult } from '../../utils/authHelpers';
+import type { AuthResult } from '../../utils/industryAuthHelpers';
+import EnhancedTypography from '../../components/Typography/EnhancedTypography';
+import AnimatedButton from '../../components/Button/AnimatedButton';
+import PageTransition from '../../components/Animation/PageTransition';
 
 type PhoneEntryNavigationProp = NativeStackScreenProps<AuthStackParamList, 'PhoneEntry'>;
 
@@ -38,6 +39,43 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
 
   const phoneInputRef = useRef<PhoneInput>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const authInProgress = useRef(false); // Simple protection against double calls
+
+  // Cache for phone validation results
+  const validationCache = useRef<Map<string, boolean>>(new Map());
+
+  // Optimized validation function with caching
+  const validatePhone = useCallback((phone: string): boolean => {
+    if (!phone || phone.length < 6) return false;
+
+    // Check cache first
+    if (validationCache.current.has(phone)) {
+      return validationCache.current.get(phone)!;
+    }
+
+    // Validate and cache result
+    const isValid = isValidPhoneNumber(phone);
+    validationCache.current.set(phone, isValid);
+
+    // Limit cache size to prevent memory issues
+    if (validationCache.current.size > 100) {
+      const firstKey = validationCache.current.keys().next().value;
+      if (firstKey) {
+        validationCache.current.delete(firstKey);
+      }
+    }
+
+    return isValid;
+  }, []);
+
+  // Reset authentication state when component mounts (for when user navigates back from OTP)
+  useEffect(() => {
+    // If we have incomplete auth state but no phone data, reset it
+    if (phoneAuthState.otpSent && !formattedPhone) {
+      console.log('🔄 Resetting incomplete authentication state on mount');
+      dispatch({ type: 'auth/resetAuth' });
+    }
+  }, [phoneAuthState.otpSent, formattedPhone, dispatch]);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -49,16 +87,35 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
   }, [dispatch, fadeAnim]);
 
   useEffect(() => {
-    if (phoneAuthState.otpSent) {
-      // Navigate to OTP screen with the appropriate flow type
-      const flowType = phoneAuthState.userId ? 'VERIFY_PHONE' : 'ENTER_OTP';
+    // Only auto-navigate if we have valid phone data and OTP was sent
+    // AND we're not currently verifying an OTP
+    if (phoneAuthState.otpSent && formattedPhone && phoneNumber && !phoneAuthState.isVerifying) {
+      const flowType = phoneAuthState.userId ? 'CONFIRMATION_REQUIRED' : 'CUSTOM_CHALLENGE';
+      console.log(
+        '🔄 [PhoneEntry] Auto-navigating with flowType:',
+        flowType,
+        'userId:',
+        phoneAuthState.userId
+      );
       navigation.navigate('OtpVerification', {
         phoneNumber: phoneNumber,
         formattedPhone: formattedPhone,
         flowType: flowType,
       });
+    } else if (phoneAuthState.otpSent && !formattedPhone) {
+      // Reset incomplete authentication state
+      console.log('🔄 Resetting incomplete authentication state');
+      dispatch({ type: 'auth/resetAuth' });
     }
-  }, [phoneAuthState.otpSent, phoneAuthState.userId, navigation, phoneNumber, formattedPhone]);
+  }, [
+    phoneAuthState.otpSent,
+    phoneAuthState.userId,
+    phoneAuthState.isVerifying, // Add this dependency
+    navigation,
+    phoneNumber,
+    formattedPhone,
+    dispatch,
+  ]);
 
   const handleContinue = async (): Promise<void> => {
     if (!isValidPhone || !formattedPhone) {
@@ -66,6 +123,14 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       return;
     }
 
+    // Prevent double calls - set flag immediately to avoid race conditions
+    if (authInProgress.current) {
+      console.log('🔄 Authentication already in progress, ignoring duplicate call');
+      return;
+    }
+
+    // Set flag immediately to prevent any subsequent calls
+    authInProgress.current = true;
     setStatusMessage('');
 
     try {
@@ -78,26 +143,55 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       console.log('📱 [PhoneEntry] Authentication result:', result);
 
       if (result.success) {
-        if (result.step === 'ENTER_OTP') {
+        if (result.flow === 'CUSTOM_CHALLENGE') {
           setStatusMessage('OTP sent! Check your messages.');
           // Store auth step info for the OTP screen
           dispatch(
             setAuthStep({
-              step: result.step,
+              step: 'ENTER_OTP', // Keep backward compatibility
               phoneNumber: formattedPhone,
               userId: result.userId,
             })
           );
-        } else if (result.step === 'VERIFY_PHONE') {
-          setStatusMessage('Account created! Please verify your phone number.');
-          // Store auth step info for the verification screen
+          // Don't navigate manually - let the useEffect handle it
+          // navigation.navigate('OtpVerification', {
+          //   phoneNumber: phoneNumber,
+          //   formattedPhone: formattedPhone,
+          //   flowType: 'CUSTOM_CHALLENGE',
+          // });
+        } else if (result.flow === 'CONFIRMATION_REQUIRED') {
+          setStatusMessage('Please verify your phone number.');
+          // Store auth step info for the OTP screen
           dispatch(
             setAuthStep({
-              step: result.step,
+              step: 'VERIFY_PHONE', // Keep backward compatibility
               phoneNumber: formattedPhone,
               userId: result.userId,
             })
           );
+          // Don't navigate manually - let the useEffect handle it
+          // navigation.navigate('OtpVerification', {
+          //   phoneNumber: phoneNumber,
+          //   formattedPhone: formattedPhone,
+          //   flowType: 'CONFIRMATION_REQUIRED',
+          // });
+        } else if (result.flow === 'NEW_USER') {
+          setStatusMessage('Account created! Please verify your phone number.');
+          // For new users, we need to wait for the confirmation code to be sent
+          // The flow will be updated when the confirmation code arrives
+          dispatch(
+            setAuthStep({
+              step: 'VERIFY_PHONE',
+              phoneNumber: formattedPhone,
+              userId: result.userId,
+            })
+          );
+          // Don't navigate manually - let the useEffect handle it
+          // navigation.navigate('OtpVerification', {
+          //   phoneNumber: phoneNumber,
+          //   formattedPhone: formattedPhone,
+          //   flowType: 'CONFIRMATION_REQUIRED',
+          // });
         }
 
         // Success message will show briefly before navigation
@@ -105,112 +199,128 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       } else {
         throw new Error(result.error || 'Authentication failed');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('📱 [PhoneEntry] Authentication error:', err);
       setStatusMessage('');
 
-      const errorMessage = err?.message || err || 'Please check your phone number and try again.';
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : String(err) || 'Please check your phone number and try again.';
       Alert.alert('Authentication Failed', errorMessage);
+    } finally {
+      authInProgress.current = false;
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.keyboardAvoidingView}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollViewContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <PageTransition type="slideUp" duration={600}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Animated.View style={[styles.animatedView, { opacity: fadeAnim }]}>
-          <Layout padding="xl" style={styles.layout}>
-            <Center style={styles.center}>
-              <Typography variant="h1" style={styles.emoji}>
-                📱
-              </Typography>
-              <Heading1 style={styles.heading}>Enter Your Phone Number</Heading1>
-              <BodyText style={styles.bodyText} color="textSecondary">
-                We'll send you a verification code to sign in securely. No passwords needed!
-              </BodyText>
-            </Center>
-
-            <Card
-              elevation="medium"
-              style={StyleSheet.flatten([
-                styles.phoneInputCard,
-                { backgroundColor: theme.colors.surface },
-              ])}
-            >
-              <Column gap="lg">
-                <PhoneInput
-                  ref={phoneInputRef}
-                  defaultValue={phoneNumber}
-                  defaultCode="IN"
-                  layout="first"
-                  onChangeText={text => {
-                    setPhoneNumber(text);
-                  }}
-                  onChangeFormattedText={text => {
-                    setFormattedPhone(text);
-                    // Validate the full formatted phone number using libphonenumber-js
-                    const isValid = isValidPhoneNumber(text);
-                    setIsValidPhone(isValid);
-                  }}
-                  withShadow
-                  autoFocus
-                  containerStyle={StyleSheet.flatten([
-                    styles.phoneContainer,
-                    { backgroundColor: theme.colors.background },
-                  ])}
-                  textContainerStyle={StyleSheet.flatten([
-                    styles.phoneTextContainer,
-                    { backgroundColor: theme.colors.background },
-                  ])}
-                  textInputStyle={{ color: theme.colors.text }}
-                  codeTextStyle={{ color: theme.colors.text }}
-                />
-
-                {error && (
-                  <Card backgroundColor="error" style={styles.errorCard}>
-                    <BodyText color="white" style={styles.errorText}>
-                      {error}
-                    </BodyText>
-                  </Card>
-                )}
-
-                {statusMessage && !error && (
-                  <Card backgroundColor="success" style={styles.statusCard}>
-                    <BodyText color="white" style={styles.statusText}>
-                      {statusMessage}
-                    </BodyText>
-                  </Card>
-                )}
-
-                <Card
-                  backgroundColor="primary"
-                  style={StyleSheet.flatten([
-                    styles.continueButton,
-                    { opacity: isValidPhone && !isLoading ? 1 : 0.7 },
-                  ])}
-                  onPress={handleContinue}
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollViewContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View style={[styles.animatedView, { opacity: fadeAnim }]}>
+            <Layout padding="xl" style={styles.layout}>
+              <Center style={styles.center}>
+                <EnhancedTypography variant="h1" style={styles.emoji}>
+                  📱
+                </EnhancedTypography>
+                <EnhancedTypography variant="h2" weight="bold" style={styles.heading}>
+                  Enter Your Phone Number
+                </EnhancedTypography>
+                <EnhancedTypography
+                  variant="body1"
+                  color="textSecondary"
+                  style={styles.bodyText}
+                  align="center"
                 >
-                  {isLoading ? (
-                    <Spinner size="small" color="white" />
-                  ) : (
-                    <Typography variant="button" color="white">
-                      Send Verification Code
-                    </Typography>
+                  We'll send you a verification code to sign in securely. No passwords needed!
+                </EnhancedTypography>
+              </Center>
+
+              <Card
+                elevation="medium"
+                style={StyleSheet.flatten([
+                  styles.phoneInputCard,
+                  { backgroundColor: theme.colors.surface },
+                ])}
+              >
+                <Column gap="lg">
+                  <PhoneInput
+                    ref={phoneInputRef}
+                    defaultValue={phoneNumber}
+                    defaultCode="IN"
+                    layout="first"
+                    onChangeText={text => {
+                      setPhoneNumber(text);
+                      // Reset validation if input is cleared
+                      if (!text || text.length < 6) {
+                        setIsValidPhone(false);
+                      }
+                    }}
+                    onChangeFormattedText={text => {
+                      setFormattedPhone(text);
+                      // Validate phone number immediately
+                      if (text && text.length >= 6) {
+                        const isValid = validatePhone(text);
+                        setIsValidPhone(isValid);
+                      } else {
+                        setIsValidPhone(false);
+                      }
+                    }}
+                    withShadow
+                    autoFocus
+                    containerStyle={StyleSheet.flatten([
+                      styles.phoneContainer,
+                      { backgroundColor: theme.colors.background },
+                    ])}
+                    textContainerStyle={StyleSheet.flatten([
+                      styles.phoneTextContainer,
+                      { backgroundColor: theme.colors.background },
+                    ])}
+                    textInputStyle={{ color: theme.colors.text }}
+                    codeTextStyle={{ color: theme.colors.text }}
+                  />
+
+                  {error && (
+                    <Card backgroundColor="error" style={styles.errorCard}>
+                      <EnhancedTypography variant="body2" color="white" style={styles.errorText}>
+                        {error}
+                      </EnhancedTypography>
+                    </Card>
                   )}
-                </Card>
-              </Column>
-            </Card>
-          </Layout>
-        </Animated.View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+                  {statusMessage && !error && (
+                    <Card backgroundColor="success" style={styles.statusCard}>
+                      <EnhancedTypography variant="body2" color="white" style={styles.statusText}>
+                        {statusMessage}
+                      </EnhancedTypography>
+                    </Card>
+                  )}
+
+                  <AnimatedButton
+                    title={isLoading ? 'Sending...' : 'Send Verification Code'}
+                    onPress={handleContinue}
+                    variant="primary"
+                    size="large"
+                    fullWidth
+                    disabled={!isValidPhone || isLoading || authInProgress.current}
+                    loading={isLoading}
+                    style={styles.continueButton}
+                  />
+                </Column>
+              </Card>
+            </Layout>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </PageTransition>
   );
 };
 
@@ -235,7 +345,7 @@ const styles = StyleSheet.create({
     marginBottom: 48,
   },
   emoji: {
-    fontSize: 72,
+    fontSize: 64,
     marginBottom: 24,
   },
   heading: {

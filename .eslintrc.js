@@ -1,15 +1,8 @@
 module.exports = {
   root: true,
-  extends: [
-    '@react-native',
-    'prettier',
-  ],
+  extends: ['@react-native', 'prettier'],
   parser: '@typescript-eslint/parser',
-  plugins: [
-    '@typescript-eslint',
-    'prettier',
-    'react-hooks',
-  ],
+  plugins: ['@typescript-eslint', 'prettier', 'react-hooks'],
   rules: {
     'prettier/prettier': 'error',
     '@typescript-eslint/no-unused-vars': 'error',

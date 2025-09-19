@@ -1,0 +1,8 @@
+{
+  "type": "module",
+  "scripts": {
+    "build": "npx tsx amplify/backend.ts",
+    "deploy": "npx ampx sandbox",
+    "dev": "npx ampx sandbox"
+  }
+}

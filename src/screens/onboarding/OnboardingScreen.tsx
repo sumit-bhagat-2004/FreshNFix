@@ -187,9 +187,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   iconContainer: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emojiText: {
-    fontSize: 56,
+    fontSize: 48,
   },
   slideContent: {
     marginTop: 48,

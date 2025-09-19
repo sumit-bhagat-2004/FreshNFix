@@ -85,6 +85,17 @@ export async function initiateOTPAuth(phoneNumber: string): Promise<AuthResult> 
 
     console.log('✅ SignIn successful, nextStep:', signInResult.nextStep);
 
+    // Check if user needs to confirm signup first
+    if (signInResult.nextStep?.signInStep === 'CONFIRM_SIGN_UP') {
+      console.log('🔄 User exists but needs to confirm signup');
+      return {
+        success: true,
+        step: 'VERIFY_PHONE',
+        nextStep: signInResult.nextStep,
+        message: 'Please verify your phone number with the SMS code sent to you.',
+      };
+    }
+
     return {
       success: true,
       step: 'ENTER_OTP',

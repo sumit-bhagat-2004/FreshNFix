@@ -33,7 +33,8 @@ const AuthLoadingScreen: React.FC = () => {
           flex: 1,
         },
         emoji: {
-          fontSize: 80,
+          fontSize: 64,
+          marginBottom: 16,
         },
         title: {
           marginBottom: theme.spacing.sm,

@@ -1,26 +1,57 @@
 /**
  * Final App Component
  * Integrates all features: Architecture, Theme, Design System, Error Boundaries,
- * Navigation, and State Management with Cognito Phone Auth.
+ * Navigation, State Management with Cognito Phone Auth, and Animated Splash Screen.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './src/store/store';
-import { initializeAmplify } from './src/utils/amplify-init';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { LoadingProvider } from './src/contexts/LoadingContext';
 import { GlobalErrorBoundary } from './src/components/ErrorBoundary/GlobalErrorBoundary';
 import AppNavigator from './src/navigation/AppNavigator';
+import SplashScreen from './src/screens/SplashScreen';
 import { Amplify } from 'aws-amplify';
-import awsConfig from './src/config/aws-config';
 
-// Initialize AWS Amplify as soon as the app loads
-Amplify.configure(awsConfig);
-initializeAmplify();
+// Test configuration with correct User Pool ID
+const amplifyConfig = {
+  aws_project_region: 'ap-south-1',
+  aws_cognito_region: 'ap-south-1',
+  aws_user_pools_id: 'ap-south-1_F2GDFJHrk',
+  aws_user_pools_web_client_id: '74tk9q0mqp5reptso2bf1b6d8u',
+  aws_cognito_username_attributes: ['PHONE_NUMBER'],
+  aws_cognito_social_providers: [],
+  aws_cognito_signup_attributes: ['PHONE_NUMBER'],
+  aws_cognito_mfa_configuration: 'OFF',
+  aws_cognito_mfa_types: ['SMS'],
+  aws_cognito_password_protection_settings: {
+    passwordPolicyMinLength: 8,
+    passwordPolicyCharacters: [],
+  },
+  aws_cognito_verification_mechanisms: ['PHONE_NUMBER'],
+};
+
+// Configure Amplify with manual configuration using correct User Pool ID
+Amplify.configure(amplifyConfig);
 
 const App: React.FC = () => {
+  const [showSplash, setShowSplash] = useState(true);
+
+  const handleSplashFinish = (): void => {
+    setShowSplash(false);
+  };
+
+  // Show splash screen first, then main app
+  if (showSplash) {
+    return (
+      <ThemeProvider>
+        <SplashScreen onFinish={handleSplashFinish} />
+      </ThemeProvider>
+    );
+  }
+
   return (
     // Provide the Redux store to the app
     <Provider store={store}>

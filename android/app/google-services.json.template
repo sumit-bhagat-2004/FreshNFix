@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "624296305039",
-    "project_id": "freshnfix-f8c4a",
-    "storage_bucket": "freshnfix-f8c4a.firebasestorage.app"
+    "project_number": "YOUR_FIREBASE_PROJECT_NUMBER",
+    "project_id": "your-firebase-project-id",
+    "storage_bucket": "your-firebase-project-id.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:624296305039:android:028b52f61dea452dd3abfa",
+        "mobilesdk_app_id": "YOUR_MOBILE_SDK_APP_ID",
         "android_client_info": {
           "package_name": "com.freshnfix"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDSz9dI6ySI5aJ-zF9n2UVzxZ2Pw_gOLaY"
+          "current_key": "YOUR_FIREBASE_API_KEY"
         }
       ],
       "services": {

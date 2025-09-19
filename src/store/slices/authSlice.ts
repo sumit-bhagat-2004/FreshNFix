@@ -3,12 +3,13 @@ import { getCurrentUser, fetchAuthSession, signOut } from '@aws-amplify/auth';
 import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
 import { AuthState, AuthUser, PhoneNumber } from '../types';
 import {
-  handlePhoneAuthentication,
-  handleVerificationCode,
-  type AuthStep,
+  initiateAuthentication,
+  confirmUser,
+  verifyOTP,
+  type AuthFlow,
   type AuthResult,
   getErrorMessage,
-} from '../../utils/authHelpers';
+} from '../../utils/industryAuthHelpers';
 
 const initialState: AuthState = {
   user: null,
@@ -61,13 +62,13 @@ export const authenticateWithPhone = createAsyncThunk(
     console.log('[AuthSlice] Starting authentication for phone:', phoneNumber);
 
     try {
-      const result = await handlePhoneAuthentication(phoneNumber);
+      const result = await initiateAuthentication(phoneNumber);
 
       if (!result.success) {
         throw new Error(result.error || 'Authentication failed');
       }
 
-      console.log('[AuthSlice] Authentication initiated successfully, step:', result.step);
+      console.log('[AuthSlice] Authentication initiated successfully, flow:', result.flow);
       return result;
     } catch (error: any) {
       const errorMessage = getErrorMessage(error);
@@ -80,40 +81,44 @@ export const authenticateWithPhone = createAsyncThunk(
 export const confirmOtp = createAsyncThunk(
   'auth/confirmOtp',
   async (
-    { code, phoneNumber, flowType }: { code: string; phoneNumber: string; flowType: AuthStep },
+    { code, phoneNumber, flowType }: { code: string; phoneNumber: string; flowType: AuthFlow },
     { rejectWithValue }
   ) => {
     try {
       console.log('[ConfirmOtp] Attempting to confirm verification code:', code);
       console.log('[ConfirmOtp] Flow type:', flowType);
 
-      const result = await handleVerificationCode(
-        code,
-        phoneNumber,
-        flowType as 'VERIFY_PHONE' | 'ENTER_OTP'
-      );
+      let result: AuthResult;
+
+      // Route to appropriate confirmation function based on flow type
+      if (flowType === 'CONFIRMATION_REQUIRED') {
+        // This is for unconfirmed users - use confirmUser
+        result = await confirmUser(phoneNumber, code);
+      } else if (flowType === 'CUSTOM_CHALLENGE') {
+        // This is for confirmed users - use verifyOTP
+        result = await verifyOTP(phoneNumber, code);
+      } else {
+        throw new Error('Invalid flow type for confirmation');
+      }
 
       if (!result.success) {
         throw new Error(result.error || 'Verification failed');
       }
 
-      // If sign-in was successful, get user details and tokens
-      if (result.step === 'SIGNED_IN' && result.user) {
+      // If authentication was completed
+      if (result.flow === 'SIGNED_IN' && result.user && result.tokens) {
         console.log('[ConfirmOtp] ✅ Authentication completed successfully');
 
-        const cognitoUser = await getCurrentUser();
-        const session = await fetchAuthSession();
-
-        const user = mapCognitoToAuthUser(cognitoUser);
+        const user = mapCognitoToAuthUser(result.user);
         const tokens = {
-          accessToken: session.tokens?.accessToken?.toString() || '',
-          idToken: session.tokens?.idToken?.toString() || '',
+          accessToken: result.tokens.accessToken,
+          idToken: result.tokens.idToken,
         };
 
         return { user, tokens, result };
       }
 
-      // Return result for other steps (like VERIFY_PHONE -> ENTER_OTP)
+      // Return result for other flows
       return { result };
     } catch (error: any) {
       const errorMessage = getErrorMessage(error);
@@ -127,16 +132,28 @@ export const checkAuthStatus = createAsyncThunk(
   'auth/checkStatus',
   async (_, { rejectWithValue }) => {
     try {
+      console.log('[CheckAuthStatus] Checking current authentication status...');
+
+      // First, try to get current user from Cognito
       const user = await getCurrentUser();
+      console.log('[CheckAuthStatus] Found authenticated user:', user.username);
+
+      // Then get the session
       const session = await fetchAuthSession();
+      console.log('[CheckAuthStatus] Session tokens available:', !!session.tokens?.accessToken);
 
       const authUser = mapCognitoToAuthUser(user);
       const tokens = {
         accessToken: session.tokens?.accessToken?.toString() || '',
         idToken: session.tokens?.idToken?.toString() || '',
       };
+
+      console.log('[CheckAuthStatus] Authentication status check successful');
       return { user: authUser, tokens };
-    } catch (error) {
+    } catch (error: any) {
+      console.log('[CheckAuthStatus] No authenticated user found:', error.message);
+
+      // If no authenticated user, return rejection to trigger logout
       return rejectWithValue('Not authenticated');
     }
   }
@@ -204,7 +221,24 @@ const authSlice = createSlice({
       .addCase(confirmOtp.rejected, (state, action) => {
         state.isLoading = false;
         state.phoneAuth.isVerifying = false;
-        state.error = action.payload as string;
+        // Do NOT reset otpSent to false on verification failure
+        // This prevents automatic navigation back to phone entry screen
+        // state.phoneAuth.otpSent = false;
+        const errorMessage = action.payload as string;
+        state.error = errorMessage;
+
+        // If the error indicates the user is already confirmed, try to sync state
+        if (
+          errorMessage?.includes('already confirmed') ||
+          errorMessage?.includes('confirmed but sign-in failed')
+        ) {
+          console.log(
+            '[AuthSlice] User appears to be confirmed but state is out of sync, attempting recovery...'
+          );
+          // Don't reset authentication state here - let the user try again or restart
+        }
+
+        console.error('[AuthSlice] confirmOtp rejected:', errorMessage);
       })
       .addCase(checkAuthStatus.rejected, _state => {
         _state.isInitializing = false;
@@ -223,7 +257,7 @@ const authSlice = createSlice({
         const result = action.payload as AuthResult;
 
         // Update state based on the authentication result
-        if (result.step === 'ENTER_OTP' || result.step === 'VERIFY_PHONE') {
+        if (result.flow === 'CUSTOM_CHALLENGE' || result.flow === 'CONFIRMATION_REQUIRED') {
           state.phoneAuth.otpSent = true;
           if (result.userId) {
             state.phoneAuth.userId = result.userId;
@@ -239,13 +273,15 @@ const authSlice = createSlice({
           state.user = payload.user;
           state.tokens = payload.tokens;
           state.phoneAuth = initialState.phoneAuth;
+          state.error = null; // Clear any previous errors
+          console.log('[AuthSlice] ✅ User authenticated successfully, state synchronized');
         }
 
         // Update state based on the verification result
         const result = payload.result;
-        if (result.step === 'ENTER_OTP') {
+        if (result.flow === 'CUSTOM_CHALLENGE') {
           state.phoneAuth.otpSent = true;
-        } else if (result.step === 'SIGNED_IN') {
+        } else if (result.flow === 'SIGNED_IN') {
           state.phoneAuth = initialState.phoneAuth;
         }
 
