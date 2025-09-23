@@ -4,6 +4,7 @@
 
 import * as React from 'react';
 import { StyleSheet } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppDispatch, useAuth } from '../../hooks/redux';
@@ -32,8 +33,7 @@ const AuthLoadingScreen: React.FC = () => {
         center: {
           flex: 1,
         },
-        emoji: {
-          fontSize: 64,
+        icon: {
           marginBottom: 16,
         },
         title: {
@@ -78,9 +78,12 @@ const AuthLoadingScreen: React.FC = () => {
     <Layout style={styles.container}>
       <Center style={styles.center}>
         <Column gap="lg" align="center">
-          <Typography variant="h1" style={styles.emoji}>
-            🍕
-          </Typography>
+          <Ionicons
+            name="fast-food-outline"
+            size={64}
+            color={theme.colors.primary}
+            style={styles.icon}
+          />
           <Typography variant="h2" style={styles.title}>
             FreshNFix
           </Typography>

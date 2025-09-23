@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Animated,
 } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import PhoneInput from 'react-native-phone-number-input';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useAppDispatch, useAuth, usePhoneAuth } from '../../hooks/redux';
@@ -36,10 +37,95 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
   const [formattedPhone, setFormattedPhone] = useState('');
   const [isValidPhone, setIsValidPhone] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [message, setMessage] = useState('');
 
   const phoneInputRef = useRef<PhoneInput>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const authInProgress = useRef(false); // Simple protection against double calls
+
+  const styles = React.useMemo(
+    () =>
+      StyleSheet.create({
+        keyboardAvoidingView: {
+          flex: 1,
+        },
+        scrollView: {
+          flex: 1,
+        },
+        scrollViewContent: {
+          flexGrow: 1,
+        },
+        animatedView: {
+          flex: 1,
+        },
+        layout: {
+          flex: 1,
+          justifyContent: 'center',
+        },
+        center: {
+          marginBottom: 48,
+        },
+        icon: {
+          marginBottom: 24,
+        },
+        heading: {
+          textAlign: 'center',
+          marginBottom: 12,
+        },
+        bodyText: {
+          textAlign: 'center',
+          lineHeight: 24,
+          maxWidth: 300,
+        },
+        phoneInputCard: {
+          padding: 24,
+          borderRadius: 16,
+        },
+        phoneContainer: {
+          width: '100%',
+          borderRadius: 12,
+        },
+        phoneTextContainer: {
+          borderTopRightRadius: 12,
+          borderBottomRightRadius: 12,
+          paddingVertical: 0,
+        },
+        textInput: {
+          color: theme.colors.text,
+        },
+        codeText: {
+          color: theme.colors.text,
+        },
+        errorCard: {
+          padding: 12,
+          borderRadius: 8,
+        },
+        errorText: {
+          textAlign: 'center',
+        },
+        statusCard: {
+          padding: 12,
+          borderRadius: 8,
+        },
+        statusText: {
+          textAlign: 'center',
+        },
+        messageCard: {
+          padding: 12,
+          borderRadius: 8,
+        },
+        messageText: {
+          textAlign: 'center',
+        },
+        continueButton: {
+          paddingVertical: 18,
+          alignItems: 'center',
+          borderRadius: 12,
+          marginTop: 8,
+        },
+      }),
+    [theme]
+  );
 
   // Cache for phone validation results
   const validationCache = useRef<Map<string, boolean>>(new Map());
@@ -90,7 +176,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
     // Only auto-navigate if we have valid phone data and OTP was sent
     // AND we're not currently verifying an OTP
     if (phoneAuthState.otpSent && formattedPhone && phoneNumber && !phoneAuthState.isVerifying) {
-      const flowType = phoneAuthState.userId ? 'CONFIRMATION_REQUIRED' : 'CUSTOM_CHALLENGE';
+      const flowType = phoneAuthState.flow || 'CUSTOM_CHALLENGE';
       console.log(
         '🔄 [PhoneEntry] Auto-navigating with flowType:',
         flowType,
@@ -100,7 +186,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       navigation.navigate('OtpVerification', {
         phoneNumber: phoneNumber,
         formattedPhone: formattedPhone,
-        flowType: flowType,
+        flowType: flowType as 'CUSTOM_CHALLENGE' | 'CONFIRMATION_REQUIRED',
       });
     } else if (phoneAuthState.otpSent && !formattedPhone) {
       // Reset incomplete authentication state
@@ -109,8 +195,9 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
     }
   }, [
     phoneAuthState.otpSent,
+    phoneAuthState.flow,
     phoneAuthState.userId,
-    phoneAuthState.isVerifying, // Add this dependency
+    phoneAuthState.isVerifying,
     navigation,
     phoneNumber,
     formattedPhone,
@@ -142,6 +229,10 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
 
       console.log('📱 [PhoneEntry] Authentication result:', result);
 
+      if (result.isUnconfirmedUser) {
+        setMessage('You have an unconfirmed account. Additional confirmation is required.');
+      }
+
       if (result.success) {
         if (result.flow === 'CUSTOM_CHALLENGE') {
           setStatusMessage('OTP sent! Check your messages.');
@@ -151,6 +242,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
               step: 'ENTER_OTP', // Keep backward compatibility
               phoneNumber: formattedPhone,
               userId: result.userId,
+              flow: result.flow,
             })
           );
           // Don't navigate manually - let the useEffect handle it
@@ -167,6 +259,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
               step: 'VERIFY_PHONE', // Keep backward compatibility
               phoneNumber: formattedPhone,
               userId: result.userId,
+              flow: result.flow,
             })
           );
           // Don't navigate manually - let the useEffect handle it
@@ -184,6 +277,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
               step: 'VERIFY_PHONE',
               phoneNumber: formattedPhone,
               userId: result.userId,
+              flow: result.flow,
             })
           );
           // Don't navigate manually - let the useEffect handle it
@@ -228,9 +322,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
           <Animated.View style={[styles.animatedView, { opacity: fadeAnim }]}>
             <Layout padding="xl" style={styles.layout}>
               <Center style={styles.center}>
-                <EnhancedTypography variant="h1" style={styles.emoji}>
-                  📱
-                </EnhancedTypography>
+                <Ionicons name="call" size={64} color={theme.colors.primary} style={styles.icon} />
                 <EnhancedTypography variant="h2" weight="bold" style={styles.heading}>
                   Enter Your Phone Number
                 </EnhancedTypography>
@@ -284,8 +376,8 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                       styles.phoneTextContainer,
                       { backgroundColor: theme.colors.background },
                     ])}
-                    textInputStyle={{ color: theme.colors.text }}
-                    codeTextStyle={{ color: theme.colors.text }}
+                    textInputStyle={styles.textInput}
+                    codeTextStyle={styles.codeText}
                   />
 
                   {error && (
@@ -300,6 +392,14 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                     <Card backgroundColor="success" style={styles.statusCard}>
                       <EnhancedTypography variant="body2" color="white" style={styles.statusText}>
                         {statusMessage}
+                      </EnhancedTypography>
+                    </Card>
+                  )}
+
+                  {message && (
+                    <Card backgroundColor="primary" style={styles.messageCard}>
+                      <EnhancedTypography variant="body2" color="white" style={styles.messageText}>
+                        {message}
                       </EnhancedTypography>
                     </Card>
                   )}
@@ -323,73 +423,5 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
     </PageTransition>
   );
 };
-
-const styles = StyleSheet.create({
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollViewContent: {
-    flexGrow: 1,
-  },
-  animatedView: {
-    flex: 1,
-  },
-  layout: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  center: {
-    marginBottom: 48,
-  },
-  emoji: {
-    fontSize: 64,
-    marginBottom: 24,
-  },
-  heading: {
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  bodyText: {
-    textAlign: 'center',
-    lineHeight: 24,
-    maxWidth: 300,
-  },
-  phoneInputCard: {
-    padding: 24,
-    borderRadius: 16,
-  },
-  phoneContainer: {
-    width: '100%',
-    borderRadius: 12,
-  },
-  phoneTextContainer: {
-    borderTopRightRadius: 12,
-    borderBottomRightRadius: 12,
-    paddingVertical: 0,
-  },
-  errorCard: {
-    padding: 12,
-    borderRadius: 8,
-  },
-  errorText: {
-    textAlign: 'center',
-  },
-  statusCard: {
-    padding: 12,
-    borderRadius: 8,
-  },
-  statusText: {
-    textAlign: 'center',
-  },
-  continueButton: {
-    paddingVertical: 18,
-    alignItems: 'center',
-    borderRadius: 12,
-    marginTop: 8,
-  },
-});
 
 export default PhoneEntryScreen;

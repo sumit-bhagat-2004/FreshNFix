@@ -4,23 +4,26 @@
 
 import React, { useState, useRef } from 'react';
 import { ScrollView, Dimensions, Animated, StyleSheet } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Typography, Heading1, BodyText } from '../../components/Typography/Typography';
 import { Layout, Column, Row, Card, Center } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Theme } from '../../types/theme'; // Import Theme type
 
+interface OnboardingScreenProps {
+  onComplete: () => void;
+}
+
 interface OnboardingSlide {
   id: string;
   title: string;
   description: string;
-  emoji: string;
+  iconName: string;
   backgroundColor: keyof Theme['colors'];
 }
 
-const OnboardingScreen: React.FC = () => {
+const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
   const { theme } = useTheme();
-  const navigation = useNavigation();
   const scrollViewRef = useRef<ScrollView>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const { width: screenWidth } = Dimensions.get('window');
@@ -31,7 +34,7 @@ const OnboardingScreen: React.FC = () => {
       title: 'Welcome to FreshNFix',
       description:
         'Order delicious food from your favorite restaurants and get it delivered right to your door in minutes.',
-      emoji: '🍕',
+      iconName: 'fast-food-outline',
       backgroundColor: 'primary',
     },
     {
@@ -39,7 +42,7 @@ const OnboardingScreen: React.FC = () => {
       title: 'Quick Phone Sign-In',
       description:
         'Sign up in seconds with just your phone number. No passwords to remember, just fast and secure.',
-      emoji: '📱',
+      iconName: 'phone-portrait-outline',
       backgroundColor: 'secondary',
     },
     {
@@ -47,7 +50,7 @@ const OnboardingScreen: React.FC = () => {
       title: 'Fast Delivery',
       description:
         'Get your food delivered in 30 minutes or less. Track your order in real-time from kitchen to your door.',
-      emoji: '⚡',
+      iconName: 'rocket-outline',
       backgroundColor: 'success',
     },
     {
@@ -55,7 +58,7 @@ const OnboardingScreen: React.FC = () => {
       title: 'Premium Quality',
       description:
         'All our restaurant partners are carefully selected for quality, hygiene, and customer satisfaction.',
-      emoji: '⭐',
+      iconName: 'star-outline',
       backgroundColor: 'warning',
     },
   ];
@@ -79,7 +82,7 @@ const OnboardingScreen: React.FC = () => {
   };
 
   const completeOnboarding = (): void => {
-    navigation.navigate('PhoneEntry' as never);
+    onComplete();
   };
 
   const renderSlide = (slide: OnboardingSlide): React.JSX.Element => (
@@ -91,9 +94,7 @@ const OnboardingScreen: React.FC = () => {
             { backgroundColor: theme.colors[slide.backgroundColor] },
           ])}
         >
-          <Typography variant="h1" style={styles.emojiText}>
-            {slide.emoji}
-          </Typography>
+          <Ionicons name={slide.iconName} size={64} color="white" />
         </Card>
         <Column gap="lg" align="center" style={styles.slideContent}>
           <Heading1 style={styles.slideTitle}>{slide.title}</Heading1>

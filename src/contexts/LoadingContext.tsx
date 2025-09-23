@@ -123,7 +123,13 @@ export const useLoading = (): LoadingContextType => {
  */
 export const useAsyncOperation = <T = any, E = Error>(
   operation: (...args: any[]) => Promise<T>
-) => {
+): {
+  execute: (...args: any[]) => Promise<T>;
+  error: E | null;
+  data: T | null;
+  status: LoadingState;
+  isLoading: boolean;
+} => {
   const { showLoading, hideLoading } = useLoading();
   const [error, setError] = useState<E | null>(null);
   const [data, setData] = useState<T | null>(null);

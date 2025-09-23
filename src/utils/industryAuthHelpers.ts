@@ -4,11 +4,10 @@
  */
 
 import {
-  signIn,
   signUp,
+  signIn,
   confirmSignUp,
   confirmSignIn,
-  autoSignIn,
   resendSignUpCode,
   getCurrentUser,
   fetchAuthSession,
@@ -41,6 +40,7 @@ export interface AuthResult {
   flow: AuthFlow;
   message: string;
   error?: string;
+  errorCode?: string;
   session?: string;
   destination?: string;
   deliveryMedium?: string;
@@ -62,11 +62,16 @@ export interface AuthResult {
  * Meets AWS Cognito password policy requirements
  */
 export function generateStrongPassword(): string {
-  const chars =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_-+=[]{}|;:,.<>?';
-  const array = new Uint8Array(16);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_-+=[]{}|;:,.<>?';
+  const numbers = '0123456789';
+  const array = new Uint8Array(15); // Generate 15 characters, then insert a number
   crypto.getRandomValues(array);
-  return Array.from(array, byte => chars[byte % chars.length]).join('');
+  let password = Array.from(array, byte => chars[byte % chars.length]).join('');
+  // Ensure at least one numeric character to meet policy
+  const numberIndex = Math.floor(Math.random() * password.length);
+  const randomNumber = numbers[Math.floor(Math.random() * numbers.length)];
+  password = password.substring(0, numberIndex) + randomNumber + password.substring(numberIndex);
+  return password;
 }
 
 /**
@@ -419,63 +424,59 @@ export async function confirmUser(
     console.log('✅ Confirm signup result:', JSON.stringify(confirmResult, null, 2));
     console.log('✅ Confirm signup nextStep:', confirmResult.nextStep);
 
-    // After successful confirmation, try to establish a session
-    // Since we enabled autoSignIn during signUp, try that first
-    console.log('🔄 Attempting to establish session after confirmation...');
+    // After successful confirmation, start the sign-in flow
+    console.log('🔄 Starting sign-in flow after confirmation...');
 
     try {
-      // First, try to get current session (might be available after confirmation)
-      const session = await fetchAuthSession();
+      const signInResult = await signIn({
+        username: formattedPhone,
+        options: {
+          authFlowType: 'CUSTOM_WITHOUT_SRP',
+        },
+      });
 
-      if (session.tokens?.accessToken) {
-        console.log('✅ Found valid session after confirmation');
+      console.log('✅ Sign-in initiated after confirmation:', signInResult);
+
+      // Handle the sign-in next step
+      if (signInResult.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_CUSTOM_CHALLENGE') {
+        return {
+          success: true,
+          flow: 'CUSTOM_CHALLENGE',
+          message: 'Account confirmed! Please enter the sign-in verification code.',
+        };
+      }
+
+      // If already signed in (unlikely)
+      if (signInResult.isSignedIn) {
         const user = await getCurrentUser();
+        const session = await fetchAuthSession();
 
         return {
           success: true,
           flow: 'SIGNED_IN',
           user,
           tokens: {
-            accessToken: session.tokens.accessToken.toString(),
-            idToken: session.tokens.idToken?.toString() || '',
+            accessToken: session.tokens?.accessToken?.toString() || '',
+            idToken: session.tokens?.idToken?.toString() || '',
           },
           message: 'Account verified and signed in successfully!',
         };
       }
-    } catch (sessionError: any) {
-      console.log('❌ No immediate session found, trying auto sign-in...');
-    }
 
-    // If no session, try auto sign-in (should work since we enabled it during signUp)
-    try {
-      const autoSignInResult = await autoSignIn();
-      console.log('✅ Auto sign-in successful:', autoSignInResult);
-
-      // Get user details and tokens
-      const user = await getCurrentUser();
-      const session = await fetchAuthSession();
-
+      // Unexpected next step
       return {
-        success: true,
-        flow: 'SIGNED_IN',
-        user,
-        tokens: {
-          accessToken: session.tokens?.accessToken?.toString() || '',
-          idToken: session.tokens?.idToken?.toString() || '',
-        },
-        message: 'Account verified and signed in successfully!',
+        success: false,
+        flow: 'ERROR',
+        error: 'Unexpected sign-in step after confirmation.',
+        message: '',
       };
-    } catch (autoSignInError: any) {
-      console.error('❌ Auto sign-in failed:', autoSignInError);
-      console.log('🔄 Auto sign-in failed, attempting manual sign-in...');
-
-      // If auto sign-in fails, we can't easily recover since we don't have the password
-      // The best approach is to return an error and let the user restart authentication
-      console.error('❌ Auto sign-in failed and manual recovery not possible');
+    } catch (signInError: any) {
+      console.error('❌ Sign-in after confirmation failed:', signInError);
       return {
         success: false,
         flow: 'ERROR',
         error: 'Sign-in failed after confirmation. Please restart the authentication process.',
+        errorCode: 'SIGN_IN_AFTER_CONFIRMATION_FAILED',
         message: '',
       };
     }
@@ -509,6 +510,9 @@ export async function confirmUser(
         // If no session, try direct sign-in
         const signInResult = await signIn({
           username: formattedPhone,
+          options: {
+            authFlowType: 'CUSTOM_WITHOUT_SRP',
+          },
         });
 
         if (signInResult.isSignedIn) {

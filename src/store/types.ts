@@ -22,6 +22,7 @@ export interface PhoneAuthState {
   challengeName?: string; // CUSTOM_CHALLENGE for OTP
   challengeParameters?: Record<string, string>; // OTP challenge params
   userId?: string | undefined; // For signup flow
+  flow?: string; // The authentication flow type
 }
 
 // User data

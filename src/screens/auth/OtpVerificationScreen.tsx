@@ -10,7 +10,11 @@ import {
   Alert,
   StyleSheet,
   Animated,
+  Modal,
+  View,
+  TouchableOpacity,
 } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { OtpInput } from 'react-native-otp-entry';
@@ -44,6 +48,8 @@ const OtpVerificationScreen: React.FC = () => {
   const [canResend, setCanResend] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false); // Local loading state for verification
   const [lastVerificationTime, setLastVerificationTime] = useState(0); // Prevent rapid successive calls
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [otpKey, setOtpKey] = useState(0); // Key to reset OTP input
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -138,6 +144,12 @@ const OtpVerificationScreen: React.FC = () => {
           flowType: authFlowType,
         })
       ).unwrap();
+
+      // If confirmation was successful, show success modal for CONFIRMATION_REQUIRED flow
+      if (authFlowType === 'CONFIRMATION_REQUIRED') {
+        setShowSuccessModal(true);
+        // The sign-in OTP will be handled after modal dismissal
+      }
     } catch (err: any) {
       console.error('OTP verification failed:', err);
       setOtp(''); // Clear input on error
@@ -200,9 +212,12 @@ const OtpVerificationScreen: React.FC = () => {
           <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
             <Layout padding="xl" style={styles.layout}>
               <Center style={styles.headerCenter}>
-                <EnhancedTypography variant="h1" style={styles.emoji}>
-                  📲
-                </EnhancedTypography>
+                <Ionicons
+                  name="phone-portrait"
+                  size={64}
+                  color={theme.colors.primary}
+                  style={styles.icon}
+                />
                 <EnhancedTypography variant="h2" weight="bold" style={styles.title}>
                   Verify Your Phone
                 </EnhancedTypography>
@@ -248,6 +263,7 @@ const OtpVerificationScreen: React.FC = () => {
                     onTextChange={setOtp}
                     onFilled={handleConfirmOtp}
                     disabled={isVerifying || isLoading}
+                    key={otpKey}
                     theme={{
                       pinCodeContainerStyle: {
                         ...styles.pinCodeContainer,
@@ -286,6 +302,33 @@ const OtpVerificationScreen: React.FC = () => {
             </Layout>
           </Animated.View>
         </ScrollView>
+
+        <Modal visible={showSuccessModal} transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <EnhancedTypography variant="h3" style={styles.modalTitle}>
+                Success!
+              </EnhancedTypography>
+              <EnhancedTypography variant="body1" style={styles.modalMessage}>
+                Account confirmed successfully! Please enter the sign-in verification code sent to
+                your phone.
+              </EnhancedTypography>
+              <TouchableOpacity
+                style={styles.modalButton}
+                onPress={() => {
+                  setShowSuccessModal(false);
+                  setOtp('');
+                  setOtpKey(otpKey + 1);
+                  navigation.setParams({ flowType: 'CUSTOM_CHALLENGE' });
+                }}
+              >
+                <EnhancedTypography variant="body2" color="white" style={styles.modalButtonText}>
+                  Continue
+                </EnhancedTypography>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </KeyboardAvoidingView>
     </PageTransition>
   );
@@ -296,7 +339,7 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   layout: { flex: 1, justifyContent: 'center' },
   headerCenter: { marginBottom: 48 },
-  emoji: { fontSize: 64, marginBottom: 24 },
+  icon: { marginBottom: 24 },
   title: { textAlign: 'center' },
   subtitle: { textAlign: 'center', lineHeight: 24, marginBottom: 16 },
   phoneDisplay: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
@@ -306,6 +349,37 @@ const styles = StyleSheet.create({
   loadingCenter: { marginVertical: 8 },
   resendCenter: { marginTop: 16 },
   resendButton: { paddingHorizontal: 16, paddingVertical: 8 },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    padding: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 10,
+  },
+  modalMessage: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  modalButton: {
+    backgroundColor: '#007AFF',
+    padding: 10,
+    borderRadius: 5,
+  },
+  modalButtonText: {
+    color: 'white',
+    fontSize: 16,
+  },
 });
 
 export default OtpVerificationScreen;

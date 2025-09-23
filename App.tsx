@@ -13,7 +13,9 @@ import { LoadingProvider } from './src/contexts/LoadingContext';
 import { GlobalErrorBoundary } from './src/components/ErrorBoundary/GlobalErrorBoundary';
 import AppNavigator from './src/navigation/AppNavigator';
 import SplashScreen from './src/screens/SplashScreen';
+import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
 import { Amplify } from 'aws-amplify';
+import { getCurrentUser } from 'aws-amplify/auth';
 
 // Test configuration with correct User Pool ID
 const amplifyConfig = {
@@ -38,9 +40,23 @@ Amplify.configure(amplifyConfig);
 
 const App: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const handleSplashFinish = (): void => {
+  const handleSplashFinish = async (): Promise<void> => {
     setShowSplash(false);
+    // Check if user is authenticated
+    try {
+      await getCurrentUser();
+      // User is authenticated, go directly to main app
+      setShowOnboarding(false);
+    } catch {
+      // User not authenticated, show onboarding
+      setShowOnboarding(true);
+    }
+  };
+
+  const handleOnboardingComplete = (): void => {
+    setShowOnboarding(false);
   };
 
   // Show splash screen first, then main app
@@ -48,6 +64,14 @@ const App: React.FC = () => {
     return (
       <ThemeProvider>
         <SplashScreen onFinish={handleSplashFinish} />
+      </ThemeProvider>
+    );
+  }
+
+  if (showOnboarding) {
+    return (
+      <ThemeProvider>
+        <OnboardingScreen onComplete={handleOnboardingComplete} />
       </ThemeProvider>
     );
   }

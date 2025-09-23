@@ -181,7 +181,7 @@ const authSlice = createSlice({
     },
     setAuthStep: (state, action) => {
       // Store the current authentication step and related data
-      const { step, phoneNumber, userId } = action.payload;
+      const { step, phoneNumber, userId, flow } = action.payload;
       if (phoneNumber) {
         const parsed = parsePhoneString(phoneNumber);
         if (parsed) {
@@ -190,6 +190,9 @@ const authSlice = createSlice({
       }
       if (userId) {
         state.phoneAuth.userId = userId;
+      }
+      if (flow) {
+        state.phoneAuth.flow = flow;
       }
       // Set otpSent based on step
       state.phoneAuth.otpSent = step === 'ENTER_OTP' || step === 'VERIFY_PHONE';
