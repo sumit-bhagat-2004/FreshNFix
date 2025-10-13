@@ -1,7 +1,3 @@
-/**
- * Auth Navigator - Handles Authentication Flow
- */
-
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../types/navigation';
@@ -18,7 +14,11 @@ const AuthNavigator: React.FC = () => {
   return (
     <AuthStack.Navigator screenOptions={{ headerShown: false }}>
       <AuthStack.Screen name="AuthLoading" component={AuthLoadingScreen} />
-      <AuthStack.Screen name="Onboarding" component={OnboardingScreen} />
+      <AuthStack.Screen name="Onboarding">
+        {props => (
+          <OnboardingScreen {...props} onComplete={() => props.navigation.navigate('PhoneEntry')} />
+        )}
+      </AuthStack.Screen>
       <AuthStack.Screen name="PhoneEntry" component={PhoneEntryScreen} />
       <AuthStack.Screen name="OtpVerification" component={OtpVerificationScreen} />
     </AuthStack.Navigator>

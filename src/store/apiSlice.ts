@@ -1,14 +1,22 @@
 /**
- * RTK Query API Slice for Authentication
- * Handles API calls for phone authentication with AWS Cognito
+ * RTK Query API Slice for Authentication and Product Catalog
+ * Handles API calls for phone authentication with AWS Cognito and product data
  */
 
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { RootState } from './types';
+import {
+  Product,
+  ProductCategory,
+  ProductSearchResult,
+  ProductSearchParams,
+  Restaurant,
+  UserProductPreferences,
+} from '../types/product';
 
 // Base query configuration
 const baseQuery = fetchBaseQuery({
-  baseUrl: '', // No base URL needed for Cognito direct calls
+  baseUrl: 'https://dix5cxhi5i.execute-api.ap-south-1.amazonaws.com/prod/', // Updated to REST API
   prepareHeaders: (headers, { getState }) => {
     // Add auth headers if needed
     const token = (getState() as RootState).auth.tokens.accessToken;
@@ -19,12 +27,13 @@ const baseQuery = fetchBaseQuery({
   },
 });
 
-// API slice for authentication endpoints
+// API slice for authentication and product endpoints
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
+  tagTypes: ['Product', 'Category', 'Store', 'User'],
   endpoints: builder => ({
-    // Example endpoint for user profile (can be expanded)
+    // Existing authentication endpoints
     getUserProfile: builder.query({
       query: () => ({
         url: '/user/profile',
@@ -32,7 +41,6 @@ export const apiSlice = createApi({
       }),
     }),
 
-    // Example endpoint for updating user profile
     updateUserProfile: builder.mutation({
       query: profileData => ({
         url: '/user/profile',
@@ -41,14 +49,170 @@ export const apiSlice = createApi({
       }),
     }),
 
-    // Add more authentication-related endpoints here as needed
-    // For now, most auth operations are handled directly in the auth slice
-    // with Amplify SDK calls
+    // **PRODUCT CATALOG ENDPOINTS**
+
+    // This is the endpoint we created and tested!
+    getProducts: builder.query<Product[], void>({
+      query: () => 'products', // This will be appended to the baseUrl
+      providesTags: ['Product'],
+    }),
+
+    // Get all categories
+    getCategories: builder.query<ProductCategory[], void>({
+      query: () => 'categories',
+      providesTags: ['Category'],
+    }),
+
+    // Get category details with products
+    getCategoryWithProducts: builder.query<
+      {
+        category: ProductCategory;
+        products: Product[];
+        totalCount: number;
+      },
+      {
+        categoryId: string;
+        page?: number;
+        limit?: number;
+      }
+    >({
+      query: ({ categoryId, page = 1, limit = 20 }) => ({
+        url: `categories/${categoryId}/products`,
+        params: { page, limit },
+      }),
+      providesTags: ['Product', 'Category'],
+    }),
+
+    // Get featured/recommended products
+    getFeaturedProducts: builder.query<
+      Product[],
+      {
+        userId?: string;
+        limit?: number;
+      }
+    >({
+      query: ({ userId, limit = 10 }) => ({
+        url: 'products/featured',
+        params: { userId, limit },
+      }),
+      providesTags: ['Product'],
+    }),
+
+    // Get product details
+    getProductDetails: builder.query<Product, string>({
+      query: productId => `products/${productId}`,
+      providesTags: ['Product'],
+    }),
+
+    // Search products with advanced filtering
+    searchProducts: builder.query<ProductSearchResult, ProductSearchParams>({
+      query: ({ query, filters, page, limit }) => ({
+        url: 'products/search',
+        params: {
+          q: query,
+          page,
+          limit,
+          ...filters,
+        },
+      }),
+      providesTags: ['Product'],
+    }),
+
+    // Get all restaurants
+    getRestaurants: builder.query<
+      Restaurant[],
+      {
+        latitude?: number;
+        longitude?: number;
+      }
+    >({
+      query: ({ latitude, longitude }) => ({
+        url: 'restaurants',
+        params: {
+          lat: latitude,
+          lng: longitude,
+        },
+      }),
+      providesTags: ['Store'],
+    }),
+
+    // Get restaurant details with menu
+    getRestaurantWithMenu: builder.query<
+      {
+        restaurant: Restaurant;
+        products: Product[];
+      },
+      string
+    >({
+      query: restaurantId => `restaurants/${restaurantId}/menu`,
+      providesTags: ['Store', 'Product'],
+    }),
+
+    // **USER INTERACTION ENDPOINTS**
+
+    // Toggle product favorite
+    toggleProductFavorite: builder.mutation<
+      { isFavorite: boolean },
+      {
+        userId: string;
+        productId: string;
+      }
+    >({
+      query: ({ userId, productId }) => ({
+        url: `users/${userId}/favorites/${productId}`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Product'],
+    }),
+
+    // Get user's favorite products
+    getUserFavorites: builder.query<Product[], string>({
+      query: userId => `users/${userId}/favorites`,
+      providesTags: ['Product'],
+    }),
+
+    // Get user preferences for personalization
+    getUserProductPreferences: builder.query<UserProductPreferences, string>({
+      query: userId => `users/${userId}/preferences/products`,
+      providesTags: ['User'],
+    }),
+
+    // Update user product preferences
+    updateUserProductPreferences: builder.mutation<
+      UserProductPreferences,
+      {
+        userId: string;
+        preferences: Partial<UserProductPreferences>;
+      }
+    >({
+      query: ({ userId, preferences }) => ({
+        url: `users/${userId}/preferences/products`,
+        method: 'PATCH',
+        body: preferences,
+      }),
+      invalidatesTags: ['User'],
+    }),
   }),
 });
 
 // Export hooks for usage in components
-export const { useGetUserProfileQuery, useUpdateUserProfileMutation } = apiSlice;
+export const {
+  useGetUserProfileQuery,
+  useUpdateUserProfileMutation,
+  // Product catalog hooks
+  useGetProductsQuery,
+  useGetCategoriesQuery,
+  useGetCategoryWithProductsQuery,
+  useGetFeaturedProductsQuery,
+  useGetProductDetailsQuery,
+  useSearchProductsQuery,
+  useGetRestaurantsQuery,
+  useGetRestaurantWithMenuQuery,
+  useToggleProductFavoriteMutation,
+  useGetUserFavoritesQuery,
+  useGetUserProductPreferencesQuery,
+  useUpdateUserProductPreferencesMutation,
+} = apiSlice;
 
 // Export the reducer
 export default apiSlice.reducer;

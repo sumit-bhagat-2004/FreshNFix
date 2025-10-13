@@ -22,14 +22,13 @@ export interface CognitoPhoneAuth {
   otpSent: boolean;
   isVerifying: boolean;
   verificationAttempts: number;
-  maxAttempts: number;
   currentPhone?: PhoneNumber;
   signInResult?: any; // Amplify sign in result object
 }
 
 export interface AuthTokens {
-  accessToken?: string;
-  idToken?: string;
+  accessToken: string;
+  idToken: string;
   refreshToken?: string;
 }
 

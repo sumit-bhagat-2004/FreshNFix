@@ -1,6 +1,6 @@
-/**
+﻿/**
  * Theme Context
- * This provides theme data to all components in the app
+ * This provides theme data to all components in th      console.log('[TH      console.log(`[THEME] Theme preference saved: ${mode}`);ME] Loading saved theme preference...');     c        console      console.log(`[THEME] Theme preference saved: ${mode}`);log('[THEME] No saved theme found, using system default');nsole.log('[THEME] Loading saved theme preference...'); app
  * Uses React 18 patterns for best performance
  */
 
@@ -70,17 +70,17 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
    */
   const loadSavedThemeMode = async (): Promise<void> => {
     try {
-      console.log('📱 Loading saved theme preference...');
+      console.log('ðŸ“± Loading saved theme preference...');
       const savedMode = await AsyncStorage.getItem(THEME_STORAGE_KEY);
 
       if (savedMode && ['light', 'dark', 'system'].includes(savedMode)) {
-        console.log(`✅ Found saved theme: ${savedMode}`);
+        console.log(`[THEME] Found saved theme: ${savedMode}`);
         setThemeModeState(savedMode as ThemeMode);
       } else {
-        console.log('ℹ️ No saved theme found, using system default');
+        console.log('â„¹ï¸ No saved theme found, using system default');
       }
     } catch (error) {
-      console.error('❌ Error loading theme preference:', error);
+      console.error('âŒ Error loading theme preference:', error);
     } finally {
       setIsLoading(false);
     }
@@ -92,9 +92,9 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const saveThemeMode = async (mode: ThemeMode): Promise<void> => {
     try {
       await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
-      console.log(`💾 Theme preference saved: ${mode}`);
+      console.log(`ðŸ’¾ Theme preference saved: ${mode}`);
     } catch (error) {
-      console.error('❌ Error saving theme preference:', error);
+      console.error('âŒ Error saving theme preference:', error);
     }
   };
 
@@ -102,7 +102,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
    * Update theme mode with validation
    */
   const setThemeMode = (mode: ThemeMode): void => {
-    console.log(`🎨 Changing theme to: ${mode}`);
+    console.log(`[THEME] Changing theme to: ${mode}`);
     setThemeModeState(mode);
   };
 
@@ -123,7 +123,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     }
 
     const selectedTheme = shouldUseDarkTheme ? darkTheme : lightTheme;
-    console.log(`🎨 Using ${shouldUseDarkTheme ? 'dark' : 'light'} theme`);
+    console.log(`[THEME] Using ${shouldUseDarkTheme ? 'dark' : 'light'} theme`);
 
     return selectedTheme;
   }, [themeMode, systemColorScheme]);
@@ -171,7 +171,7 @@ export const useTheme = (): ThemeContextType => {
 
   if (!context) {
     throw new Error(
-      '🚨 useTheme must be used within a ThemeProvider. ' +
+      '[THEME] useTheme must be used within a ThemeProvider. ' +
         'Make sure to wrap your app with <ThemeProvider>...</ThemeProvider>'
     );
   }

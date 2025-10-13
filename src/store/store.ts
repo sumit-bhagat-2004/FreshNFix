@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Import our auth slice and API slice
 import authReducer from './slices/authSlice';
 import signUpReducer from './slices/signUpSlice';
-import apiReducer from './apiSlice';
+import { apiSlice } from './apiSlice';
 
 // Persistence configuration
 const persistConfig = {
@@ -33,7 +33,7 @@ const persistConfig = {
 const rootReducer = combineReducers({
   auth: authReducer,
   signUp: signUpReducer,
-  api: apiReducer,
+  [apiSlice.reducerPath]: apiSlice.reducer,
 });
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);
@@ -45,7 +45,7 @@ export const store = configureStore({
       serializableCheck: {
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
-    }),
+    }).concat(apiSlice.middleware),
 });
 
 export const persistor = persistStore(store);

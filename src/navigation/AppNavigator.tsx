@@ -8,7 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useAuth } from '../hooks/redux';
 import AuthNavigator from './AuthNavigator';
-import { MainNavigator } from './MainNavigator'; // Note the change here
+import MainNavigator from './MainNavigator'; // Note the change here
 import { useTheme } from '../contexts/ThemeContext';
 import { createNavigationTheme } from './NavigationTheme';
 

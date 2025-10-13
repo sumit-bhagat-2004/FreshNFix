@@ -424,62 +424,72 @@ export async function confirmUser(
     console.log('✅ Confirm signup result:', JSON.stringify(confirmResult, null, 2));
     console.log('✅ Confirm signup nextStep:', confirmResult.nextStep);
 
-    // After successful confirmation, start the sign-in flow
-    console.log('🔄 Starting sign-in flow after confirmation...');
-
+    // Check if autoSignIn (from signUp) succeeded after confirmation
     try {
-      const signInResult = await signIn({
-        username: formattedPhone,
-        options: {
-          authFlowType: 'CUSTOM_WITHOUT_SRP',
-        },
-      });
-
-      console.log('✅ Sign-in initiated after confirmation:', signInResult);
-
-      // Handle the sign-in next step
-      if (signInResult.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_CUSTOM_CHALLENGE') {
-        return {
-          success: true,
-          flow: 'CUSTOM_CHALLENGE',
-          message: 'Account confirmed! Please enter the sign-in verification code.',
-        };
-      }
-
-      // If already signed in (unlikely)
-      if (signInResult.isSignedIn) {
+      const session = await fetchAuthSession();
+      if (session.tokens?.accessToken) {
+        console.log('✅ Auto sign-in succeeded after confirmation');
         const user = await getCurrentUser();
-        const session = await fetchAuthSession();
-
         return {
           success: true,
           flow: 'SIGNED_IN',
           user,
           tokens: {
-            accessToken: session.tokens?.accessToken?.toString() || '',
-            idToken: session.tokens?.idToken?.toString() || '',
+            accessToken: session.tokens.accessToken.toString(),
+            idToken: session.tokens.idToken?.toString() || '',
           },
-          message: 'Account verified and signed in successfully!',
+          message: 'Account confirmed and signed in automatically!',
         };
       }
+    } catch {
+      // Auto sign-in did not occur, proceed to manual sign-in
+      console.log('🔄 Auto sign-in not available, starting manual sign-in...');
+    }
 
-      // Unexpected next step
+    // For users without autoSignIn (e.g., unconfirmed), or if autoSignIn failed, start sign-in flow
+    console.log('🔄 Starting sign-in flow after confirmation...');
+    const signInResult = await signIn({
+      username: formattedPhone,
+      options: {
+        authFlowType: 'CUSTOM_WITHOUT_SRP',
+      },
+    });
+
+    console.log('✅ Sign-in initiated after confirmation:', signInResult);
+
+    // Handle the sign-in next step
+    if (signInResult.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_CUSTOM_CHALLENGE') {
       return {
-        success: false,
-        flow: 'ERROR',
-        error: 'Unexpected sign-in step after confirmation.',
-        message: '',
-      };
-    } catch (signInError: any) {
-      console.error('❌ Sign-in after confirmation failed:', signInError);
-      return {
-        success: false,
-        flow: 'ERROR',
-        error: 'Sign-in failed after confirmation. Please restart the authentication process.',
-        errorCode: 'SIGN_IN_AFTER_CONFIRMATION_FAILED',
-        message: '',
+        success: true,
+        flow: 'CUSTOM_CHALLENGE',
+        message: 'Account confirmed! Please enter the sign-in verification code.',
       };
     }
+
+    // If already signed in (unlikely)
+    if (signInResult.isSignedIn) {
+      const user = await getCurrentUser();
+      const session = await fetchAuthSession();
+
+      return {
+        success: true,
+        flow: 'SIGNED_IN',
+        user,
+        tokens: {
+          accessToken: session.tokens?.accessToken?.toString() || '',
+          idToken: session.tokens?.idToken?.toString() || '',
+        },
+        message: 'Account verified and signed in successfully!',
+      };
+    }
+
+    // Unexpected next step
+    return {
+      success: false,
+      flow: 'ERROR',
+      error: 'Unexpected sign-in step after confirmation.',
+      message: '',
+    };
   } catch (error: any) {
     console.error('❌ Confirmation error:', error);
 
