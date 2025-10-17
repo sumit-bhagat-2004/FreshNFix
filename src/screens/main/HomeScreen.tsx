@@ -1,31 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, Image, View } from 'react-native';
 import { useGetProductsQuery } from '../../store/apiSlice'; // Adjust path if needed
 import { ProductList } from '../../components/Product/ProductList'; // Adjust path if needed
+import CategoryList from '../../components/Product/CategoryList'; // 1. Import CategoryList
 import { Layout } from '../../components/Layout/Layout'; // Adjust path if needed
 import { useTheme } from '../../contexts/ThemeContext'; // Adjust path if needed
 import { Typography } from '../../components/Typography/Typography'; // Adjust path if needed
+import { Images } from '../../assets'; // Import assets
 
 const HomeScreen: React.FC = () => {
   const { theme } = useTheme();
+  const { data: allProducts, isLoading, isError } = useGetProductsQuery();
 
-  // Use the RTK Query hook to fetch data
-  const {
-    data: products, // Rename 'data' to 'products' for clarity
-    isLoading,
-    isError,
-    error,
-  } = useGetProductsQuery();
-
-  // Debug logging
-  console.log('HomeScreen - API State:', {
-    isLoading,
-    isError,
-    error,
-    productsCount: products?.length,
-  });
-
-  // 1. Handle Loading State
   if (isLoading) {
     return (
       <Layout style={styles.centerContainer}>
@@ -35,7 +21,6 @@ const HomeScreen: React.FC = () => {
     );
   }
 
-  // 2. Handle Error State
   if (isError) {
     return (
       <Layout style={styles.centerContainer}>
@@ -45,16 +30,33 @@ const HomeScreen: React.FC = () => {
         <Typography variant="body2" color="textSecondary">
           Could not fetch products.
         </Typography>
-        {/* You can log the specific error for debugging */}
-        {/* <Text>{JSON.stringify(error)}</Text> */}
       </Layout>
     );
   }
 
-  // 3. Handle Success State
   return (
     <Layout style={styles.container}>
-      <ProductList products={products || []} loading={isLoading} />
+      {/* Header with Logo */}
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: theme.colors.surface,
+            borderBottomColor: theme.colors.border,
+          },
+        ]}
+      >
+        <Image source={Images.logo} style={styles.logo} resizeMode="contain" />
+        <Typography variant="h4" style={{ ...styles.appTitle, color: theme.colors.primary }}>
+          FreshNFix
+        </Typography>
+      </View>
+
+      {/* 2. Add the CategoryList component */}
+      <CategoryList />
+
+      {/* The existing ProductList component with all products */}
+      <ProductList products={allProducts || []} loading={isLoading} />
     </Layout>
   );
 };
@@ -62,11 +64,32 @@ const HomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'background', // Will be overridden by theme
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  logo: {
+    width: 40,
+    height: 40,
+    marginRight: 12,
+  },
+  appTitle: {
+    fontWeight: '700',
   },
 });
 

@@ -6,12 +6,15 @@
 import React from 'react';
 import { FlatList, View, Dimensions, StyleSheet } from 'react-native';
 import FastImage from 'react-native-fast-image';
+import { useNavigation } from '@react-navigation/native';
 import { Product } from '../../types/product';
 import { Typography, Caption } from '../Typography/Typography';
 import { Layout, Column, Row, Card } from '../Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { apiSlice } from '../../store/apiSlice';
 import { useAuthUser } from '../../hooks/redux';
+import type { RootStackParamList } from '../../types/navigation';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 // Use the generated hooks
 const { useToggleProductFavoriteMutation } = apiSlice;
@@ -65,6 +68,7 @@ interface ProductItemProps {
 
 const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
   const { theme } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const currentUser = useAuthUser();
   const [_toggleFavorite] = useToggleProductFavoriteMutation();
 
@@ -75,7 +79,8 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
     if (currentUser) {
       // trackView({ userId: currentUser.id, productId: product.id })
     }
-    // navigation.navigate('ProductDetails', { productId: product.id })
+    // This line is now active!
+    navigation.navigate('ProductDetails', { productId: product.id });
   };
 
   const handleFavoritePress = (): void => {
@@ -171,6 +176,7 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
  * Product List Item - Detailed view for list layout
  */
 const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const currentUser = useAuthUser();
   const [_toggleFavorite] = useToggleProductFavoriteMutation();
 
@@ -178,7 +184,8 @@ const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
     if (currentUser) {
       // trackView({ userId: currentUser.id, productId: product.id })
     }
-    // navigation.navigate('ProductDetails', { productId: product.id })
+    // This line is now active!
+    navigation.navigate('ProductDetails', { productId: product.id });
   };
 
   const handleFavoritePress = (): void => {

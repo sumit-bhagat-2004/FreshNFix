@@ -16,6 +16,9 @@ import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
 import { Amplify } from 'aws-amplify';
 import { getCurrentUser } from 'aws-amplify/auth';
+// Gesture handler root wrapper
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { StyleSheet } from 'react-native';
 
 // Test configuration with correct User Pool ID
 const amplifyConfig = {
@@ -62,39 +65,51 @@ const App: React.FC = () => {
   // Show splash screen first, then main app
   if (showSplash) {
     return (
-      <ThemeProvider>
-        <SplashScreen onFinish={handleSplashFinish} />
-      </ThemeProvider>
+      <GestureHandlerRootView style={styles.gestureRoot}>
+        <ThemeProvider>
+          <SplashScreen onFinish={handleSplashFinish} />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     );
   }
 
   if (showOnboarding) {
     return (
-      <ThemeProvider>
-        <OnboardingScreen onComplete={handleOnboardingComplete} />
-      </ThemeProvider>
+      <GestureHandlerRootView style={styles.gestureRoot}>
+        <ThemeProvider>
+          <OnboardingScreen onComplete={handleOnboardingComplete} />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     );
   }
 
   return (
     // Provide the Redux store to the app
-    <Provider store={store}>
-      {/* Persist and rehydrate the store on app launch */}
-      <PersistGate loading={null} persistor={persistor}>
-        {/* Provide the theme system */}
-        <ThemeProvider>
-          {/* Provide the error safety net */}
-          <GlobalErrorBoundary>
-            {/* Provide the global loading overlay */}
-            <LoadingProvider>
-              {/* Render the main navigation system */}
-              <AppNavigator />
-            </LoadingProvider>
-          </GlobalErrorBoundary>
-        </ThemeProvider>
-      </PersistGate>
-    </Provider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <Provider store={store}>
+        {/* Persist and rehydrate the store on app launch */}
+        <PersistGate loading={null} persistor={persistor}>
+          {/* Provide the theme system */}
+          <ThemeProvider>
+            {/* Provide the error safety net */}
+            <GlobalErrorBoundary>
+              {/* Provide the global loading overlay */}
+              <LoadingProvider>
+                {/* Render the main navigation system */}
+                <AppNavigator />
+              </LoadingProvider>
+            </GlobalErrorBoundary>
+          </ThemeProvider>
+        </PersistGate>
+      </Provider>
+    </GestureHandlerRootView>
   );
 };
 
 export default App;
+
+const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
+});

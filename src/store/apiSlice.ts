@@ -80,6 +80,19 @@ export const apiSlice = createApi({
         url: `categories/${categoryId}/products`,
         params: { page, limit },
       }),
+      transformResponse: (response: any) => {
+        // Handle AWS Lambda response format: { statusCode, headers, body }
+        if (response?.body && typeof response.body === 'string') {
+          try {
+            return JSON.parse(response.body);
+          } catch (error) {
+            console.error('Failed to parse Lambda response body:', error);
+            return { category: null, products: [], totalCount: 0 };
+          }
+        }
+        // If response is already parsed, return as-is
+        return response;
+      },
       providesTags: ['Product', 'Category'],
     }),
 
