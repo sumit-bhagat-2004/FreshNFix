@@ -52,8 +52,11 @@ export const apiSlice = createApi({
     // **PRODUCT CATALOG ENDPOINTS**
 
     // This is the endpoint we created and tested!
-    getProducts: builder.query<Product[], void>({
-      query: () => 'products', // This will be appended to the baseUrl
+    getProducts: builder.query<Product[], { userId: string | null }>({
+      query: ({ userId }) => ({
+        url: 'products',
+        params: userId ? { userId } : {}, // Only add userId param if it exists
+      }),
       providesTags: ['Product'],
     }),
 

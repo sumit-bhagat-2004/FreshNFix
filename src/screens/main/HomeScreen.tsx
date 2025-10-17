@@ -7,10 +7,22 @@ import { Layout } from '../../components/Layout/Layout'; // Adjust path if neede
 import { useTheme } from '../../contexts/ThemeContext'; // Adjust path if needed
 import { Typography } from '../../components/Typography/Typography'; // Adjust path if needed
 import { Images } from '../../assets'; // Import assets
+import { useAuthUser } from '../../hooks/redux'; // Import useAuthUser
 
 const HomeScreen: React.FC = () => {
   const { theme } = useTheme();
-  const { data: allProducts, isLoading, isError } = useGetProductsQuery();
+  const currentUser = useAuthUser();
+  console.log('HomeScreen - currentUser:', currentUser);
+  console.log('HomeScreen - userId being sent:', currentUser?.id || null);
+  const {
+    data: allProducts,
+    isLoading,
+    isError,
+  } = useGetProductsQuery({ userId: currentUser?.id || null });
+  console.log(
+    'HomeScreen - products isFavorite status:',
+    allProducts?.map(p => ({ id: p.id, isFavorite: p.isFavorite }))
+  );
 
   if (isLoading) {
     return (

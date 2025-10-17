@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { FlatList, View, Dimensions, StyleSheet } from 'react-native';
+import { FlatList, View, Dimensions, StyleSheet, TouchableOpacity } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import { useNavigation } from '@react-navigation/native';
 import { Product } from '../../types/product';
@@ -39,6 +39,10 @@ export const ProductList: React.FC<ProductListProps> = ({
   viewMode = 'grid',
   numColumns = 2,
 }) => {
+  console.log(
+    'ProductList - products isFavorite status:',
+    products.map(p => ({ id: p.id, isFavorite: p.isFavorite }))
+  );
   const renderProduct = ({ item }: { item: Product }): React.JSX.Element =>
     viewMode === 'grid' ? <ProductGridItem product={item} /> : <ProductListItem product={item} />;
 
@@ -70,7 +74,10 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
   const { theme } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const currentUser = useAuthUser();
-  const [_toggleFavorite] = useToggleProductFavoriteMutation();
+  const [toggleFavorite, { isLoading: isTogglingFavorite }] = useToggleProductFavoriteMutation();
+
+  console.log('ProductGridItem - currentUser:', currentUser);
+  console.log('ProductGridItem - product:', product.id, product.name);
 
   const screenWidth = Dimensions.get('window').width;
   const itemWidth = (screenWidth - 32) / 2; // Account for padding and gap
@@ -84,8 +91,17 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
   };
 
   const handleFavoritePress = (): void => {
-    if (currentUser) {
-      // toggleFavorite({ userId: currentUser.id, productId: product.id })
+    console.log(
+      `Favorite pressed for ${product.id} - currently: ${product.isFavorite}, toggling...`
+    );
+    if (currentUser && !isTogglingFavorite) {
+      console.log('Toggling favorite for product:', product.id, 'user:', currentUser.id);
+      toggleFavorite({
+        userId: currentUser.id,
+        productId: product.id,
+      });
+    } else {
+      console.log('Cannot toggle favorite - user not authenticated or loading');
     }
   };
 
@@ -107,11 +123,25 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
           resizeMode={FastImage.resizeMode.cover}
         />
 
-        <Card style={styles.favoriteButton} onPress={handleFavoritePress}>
-          <Typography variant="caption" style={styles.smallFont}>
-            {product.isFavorite ? '❤️' : '🤍'}
-          </Typography>
-        </Card>
+        <TouchableOpacity style={styles.favoriteButton} onPress={handleFavoritePress}>
+          <Card
+            style={[
+              styles.favoriteButtonInner,
+              ...(product.isFavorite ? [styles.favoriteButtonActive] : []),
+            ]}
+          >
+            <Typography
+              variant="caption"
+              style={
+                product.isFavorite
+                  ? { ...styles.smallFont, ...styles.favoriteTextActive }
+                  : styles.smallFont
+              }
+            >
+              {product.isFavorite ? '♥' : '♡'}
+            </Typography>
+          </Card>
+        </TouchableOpacity>
 
         {product.discountPercentage && product.discountPercentage > 0 && (
           <Card backgroundColor="error" style={styles.discountBadge}>
@@ -178,7 +208,10 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
 const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const currentUser = useAuthUser();
-  const [_toggleFavorite] = useToggleProductFavoriteMutation();
+  const [toggleFavorite, { isLoading: isTogglingFavorite }] = useToggleProductFavoriteMutation();
+
+  console.log('ProductListItem - currentUser:', currentUser);
+  console.log('ProductListItem - product:', product.id, product.name);
 
   const handleProductPress = (): void => {
     if (currentUser) {
@@ -189,8 +222,17 @@ const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
   };
 
   const handleFavoritePress = (): void => {
-    if (currentUser) {
-      // toggleFavorite({ userId: currentUser.id, productId: product.id })
+    console.log(
+      `Favorite pressed for ${product.id} - currently: ${product.isFavorite}, toggling...`
+    );
+    if (currentUser && !isTogglingFavorite) {
+      console.log('Toggling favorite for product:', product.id, 'user:', currentUser.id);
+      toggleFavorite({
+        userId: currentUser.id,
+        productId: product.id,
+      });
+    } else {
+      console.log('Cannot toggle favorite - user not authenticated or loading');
     }
   };
 
@@ -232,11 +274,25 @@ const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
             </Column>
           </Layout>
 
-          <Card style={styles.favoriteButton} onPress={handleFavoritePress}>
-            <Typography variant="caption" style={styles.smallFont}>
-              {product.isFavorite ? '❤️' : '🤍'}
-            </Typography>
-          </Card>
+          <TouchableOpacity style={styles.favoriteButton} onPress={handleFavoritePress}>
+            <Card
+              style={[
+                styles.favoriteButtonInner,
+                ...(product.isFavorite ? [styles.favoriteButtonActive] : []),
+              ]}
+            >
+              <Typography
+                variant="caption"
+                style={
+                  product.isFavorite
+                    ? { ...styles.smallFont, ...styles.favoriteTextActive }
+                    : styles.smallFont
+                }
+              >
+                {product.isFavorite ? '♥' : '♡'}
+              </Typography>
+            </Card>
+          </TouchableOpacity>
         </Row>
       </Layout>
     </Card>
@@ -386,9 +442,22 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favoriteButtonInner: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  favoriteButtonActive: {
+    backgroundColor: '#ff4444',
+  },
+  favoriteTextActive: {
+    color: '#ffffff',
   },
   discountBadge: {
     position: 'absolute',

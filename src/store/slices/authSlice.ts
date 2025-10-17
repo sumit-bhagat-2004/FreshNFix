@@ -47,7 +47,7 @@ const mapCognitoToAuthUser = (cognitoUser: any): AuthUser => {
   const phoneNumber = attributes.phone_number ? parsePhoneString(attributes.phone_number) : null;
 
   const user: AuthUser = {
-    id: attributes.sub,
+    id: attributes.sub || cognitoUser.username,
     username: cognitoUser.username,
     phoneNumberVerified: attributes.phone_number_verified === 'true',
   };
