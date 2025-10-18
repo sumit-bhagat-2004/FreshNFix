@@ -149,6 +149,19 @@ export const apiSlice = createApi({
           lng: longitude,
         },
       }),
+      transformResponse: (response: any) => {
+        // Handle AWS Lambda response format: { statusCode, headers, body }
+        if (response?.body && typeof response.body === 'string') {
+          try {
+            return JSON.parse(response.body);
+          } catch (error) {
+            console.error('Failed to parse restaurants Lambda response body:', error);
+            return [];
+          }
+        }
+        // If response is already parsed, return as-is
+        return response;
+      },
       providesTags: ['Store'],
     }),
 

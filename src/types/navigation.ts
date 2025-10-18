@@ -22,11 +22,8 @@ export type RootStackParamList = {
 
 // Main tab navigation
 export type MainTabParamList = {
-  HomeTab: undefined;
-  SearchTab: undefined;
-  CartTab: undefined;
-  OrdersTab: undefined;
-  ProfileTab: undefined;
+  Home: undefined;
+  Restaurants: undefined;
 };
 
 // Home stack (nested in Home tab)
@@ -64,7 +61,7 @@ export type MainTabScreenProps<Screen extends keyof MainTabParamList> = Composit
 
 export type HomeStackScreenProps<Screen extends keyof HomeStackParamList> = CompositeScreenProps<
   NativeStackScreenProps<HomeStackParamList, Screen>,
-  MainTabScreenProps<'HomeTab'>
+  MainTabScreenProps<'Home'>
 >;
 
 // Auth stack screen props for type-safe navigation

@@ -188,11 +188,11 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
 
           <Row align="center" gap="xs">
             <Typography variant="h5" color="primary">
-              ${product.price?.toFixed(2)}
+              ₹{product.price?.toFixed(2)}
             </Typography>
             {product.originalPrice && product.originalPrice > product.price && (
               <Typography variant="body2" color="textSecondary" style={styles.strikethrough}>
-                ${product.originalPrice.toFixed(2)}
+                ₹{product.originalPrice.toFixed(2)}
               </Typography>
             )}
           </Row>
@@ -268,7 +268,7 @@ const ProductListItem: React.FC<ProductItemProps> = ({ product }) => {
                 </Row>
 
                 <Typography variant="h6" color="primary">
-                  ${product.price?.toFixed(2)}
+                  ₹{product.price?.toFixed(2)}
                 </Typography>
               </Row>
             </Column>

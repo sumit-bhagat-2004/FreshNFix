@@ -3,15 +3,13 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Dimensions, StatusBar, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, StatusBar, Image } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { Images } from '../assets';
 
 interface SplashScreenProps {
   onFinish: () => void;
 }
-
-const { width } = Dimensions.get('window');
 
 const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const { theme } = useTheme();
@@ -23,7 +21,6 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const titleTranslateY = useRef(new Animated.Value(30)).current;
   const backgroundOpacity = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  const patternOpacity = useRef(new Animated.Value(0.1)).current;
 
   useEffect(() => {
     StatusBar.setHidden(true);
@@ -34,13 +31,6 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       Animated.timing(backgroundOpacity, {
         toValue: 1,
         duration: 300,
-        useNativeDriver: true,
-      }),
-
-      // Pattern fade in
-      Animated.timing(patternOpacity, {
-        toValue: 0.1,
-        duration: 500,
         useNativeDriver: true,
       }),
 
@@ -115,7 +105,6 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     titleOpacity,
     titleTranslateY,
     pulseAnim,
-    patternOpacity,
     onFinish,
   ]);
 
@@ -136,7 +125,6 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         {/* Animated Logo */}
         <Animated.View
           style={[
-            styles.logoContainer,
             {
               opacity: logoOpacity,
               transform: [{ scale: Animated.multiply(logoScale, pulseAnim) }],
@@ -162,26 +150,6 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           </Text>
         </Animated.View>
       </View>
-
-      {/* Background pattern */}
-      <View style={styles.backgroundPattern}>
-        {[...Array(6)].map((_, index) => (
-          <Animated.View
-            key={index}
-            style={[
-              styles.patternCircle,
-              {
-                opacity: patternOpacity,
-                transform: [
-                  {
-                    scale: Animated.add(pulseAnim, new Animated.Value(index * 0.1)),
-                  },
-                ],
-              },
-            ]}
-          />
-        ))}
-      </View>
     </Animated.View>
   );
 };
@@ -196,30 +164,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 2,
   },
-  logoContainer: {
-    marginBottom: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 16,
-  },
-  logoIcon: {
-    fontSize: 64,
-    textAlign: 'center',
-  },
   logoImage: {
-    width: 80,
-    height: 80,
+    width: 200,
+    height: 200,
     tintColor: 'white',
   },
   titleContainer: {
@@ -238,23 +185,6 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     fontWeight: '300',
     letterSpacing: 0.5,
-  },
-  backgroundPattern: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  patternCircle: {
-    position: 'absolute',
-    width: width * 0.8,
-    height: width * 0.8,
-    borderRadius: width * 0.4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
 });
 

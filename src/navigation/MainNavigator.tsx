@@ -1,22 +1,49 @@
 /**
- * Main App Navigator - Now with a Product Details Screen!
+ * Main App Navigator
+ * This navigator contains the primary TabNavigator and any screens
+ * that should appear over the tabs (e.g., detail screens).
  */
-
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import HomeScreen from '../screens/main/HomeScreen';
-import ProductDetailsScreen from '../screens/main/ProductDetailsScreen'; // 1. Import the new screen
-import CategoryProductsScreen from '../screens/main/CategoryProductsScreen'; // Import CategoryProductsScreen
+import TabNavigator from './TabNavigator'; // Import our new TabNavigator
+import ProductDetailsScreen from '../screens/main/ProductDetailsScreen';
+import CategoryProductsScreen from '../screens/main/CategoryProductsScreen';
 
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="MainHome" component={HomeScreen} />
-      {/* 2. Add the new screen to the stack */}
-      <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
-      <Stack.Screen name="CategoryProducts" component={CategoryProductsScreen} />
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+        gestureEnabled: true,
+      }}
+    >
+      <Stack.Screen
+        name="MainTabs"
+        component={TabNavigator}
+        options={{
+          headerShown: false,
+          gestureEnabled: false, // Disable swipe back on main tabs
+        }}
+      />
+      <Stack.Screen
+        name="ProductDetails"
+        component={ProductDetailsScreen}
+        options={{
+          headerShown: false,
+          gestureEnabled: true, // Enable swipe back gesture
+        }}
+      />
+      <Stack.Screen
+        name="CategoryProducts"
+        component={CategoryProductsScreen}
+        options={{
+          headerShown: false,
+          gestureEnabled: true, // Enable swipe back gesture
+        }}
+      />
     </Stack.Navigator>
   );
 };

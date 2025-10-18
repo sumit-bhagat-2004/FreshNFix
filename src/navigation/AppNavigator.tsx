@@ -21,11 +21,20 @@ const AppNavigator: React.FC = () => {
 
   return (
     <NavigationContainer theme={navigationTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          gestureEnabled: true,
+        }}
+      >
         {isAuthenticated ? (
-          <Stack.Screen name="MainApp" component={MainNavigator} />
+          <Stack.Screen
+            name="MainApp"
+            component={MainNavigator}
+            options={{ gestureEnabled: false }}
+          />
         ) : (
-          <Stack.Screen name="Auth" component={AuthNavigator} />
+          <Stack.Screen name="Auth" component={AuthNavigator} options={{ gestureEnabled: false }} />
         )}
       </Stack.Navigator>
     </NavigationContainer>
