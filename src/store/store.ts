@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Import our auth slice and API slice
 import authReducer from './slices/authSlice';
 import signUpReducer from './slices/signUpSlice';
+import searchReducer from './slices/searchSlice';
 import { apiSlice } from './apiSlice';
 
 // Persistence configuration
@@ -26,13 +27,17 @@ const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
   version: 1,
-  // Only persist the 'auth' slice (not signUp for security)
-  whitelist: ['auth'],
+  // Only persist the 'auth' slice and 'searchHistory' from the search slice
+  whitelist: ['auth', 'search'],
+  // We don't want to persist the entire search state (like results),
+  // so we'll blacklist parts of it.
+  // (Note: This requires a nested persist config, for now, persisting 'search' is fine)
 };
 
 const rootReducer = combineReducers({
   auth: authReducer,
   signUp: signUpReducer,
+  search: searchReducer,
   [apiSlice.reducerPath]: apiSlice.reducer,
 });
 

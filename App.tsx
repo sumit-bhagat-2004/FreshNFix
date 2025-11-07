@@ -4,7 +4,7 @@
  * Navigation, State Management with Cognito Phone Auth, and Animated Splash Screen.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './src/store/store';
@@ -19,6 +19,11 @@ import { getCurrentUser } from 'aws-amplify/auth';
 // Gesture handler root wrapper
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native';
+import { useLocation } from './src/hooks/useLocation';
+import { StatusBar } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useAppDispatch } from './src/hooks/redux';
+import { setSearchLocation } from './src/store/slices/searchSlice';
 
 // Test configuration with correct User Pool ID
 const amplifyConfig = {
@@ -40,6 +45,48 @@ const amplifyConfig = {
 
 // Configure Amplify with manual configuration using correct User Pool ID
 Amplify.configure(amplifyConfig);
+
+// Location-aware wrapper component
+const AppWithLocation: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const { getCurrentLocation, location, permissionGranted, error } = useLocation();
+
+  console.log('🏠 AppWithLocation: Component mounted');
+
+  // Fetch location when the app mounts
+  useEffect(() => {
+    console.log('🏠 AppWithLocation: useEffect triggered, calling getCurrentLocation');
+    getCurrentLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Dispatch location to Redux store when it's successfully fetched
+  useEffect(() => {
+    console.log('🏠 AppWithLocation: Location effect triggered', {
+      location,
+      permissionGranted,
+      error,
+    });
+    if (location) {
+      console.log('Dispatching location to Redux:', location);
+      dispatch(setSearchLocation(location));
+    }
+    // Handle permission errors if needed (e.g., show a message)
+    if (permissionGranted === false || error) {
+      console.warn('Location permission denied or error fetching location:', error);
+      // Optionally dispatch undefined to clear location in store
+      dispatch(setSearchLocation(undefined));
+    }
+  }, [location, permissionGranted, error, dispatch]);
+
+  return (
+    <LoadingProvider>
+      {/* Ensure status bar is opaque over app content so SafeArea insets work predictably */}
+      <StatusBar backgroundColor="transparent" translucent={false} />
+      <AppNavigator />
+    </LoadingProvider>
+  );
+};
 
 const App: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
@@ -93,11 +140,10 @@ const App: React.FC = () => {
           <ThemeProvider>
             {/* Provide the error safety net */}
             <GlobalErrorBoundary>
-              {/* Provide the global loading overlay */}
-              <LoadingProvider>
-                {/* Render the main navigation system */}
-                <AppNavigator />
-              </LoadingProvider>
+              {/* Provide the global loading overlay and location-aware navigation */}
+              <SafeAreaProvider>
+                <AppWithLocation />
+              </SafeAreaProvider>
             </GlobalErrorBoundary>
           </ThemeProvider>
         </PersistGate>

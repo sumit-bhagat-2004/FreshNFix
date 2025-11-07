@@ -5,7 +5,7 @@
  */
 
 import React, { useMemo } from 'react';
-import { View, ViewStyle, Pressable } from 'react-native';
+import { View, ViewStyle, ViewProps, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { LayoutProps } from '../../types/typography';
@@ -131,6 +131,8 @@ interface CardProps extends Omit<LayoutProps, 'style'> {
   borderRadius?: keyof Theme['borderRadius'] | number;
   style?: ViewStyle | ViewStyle[];
   onPress?: () => void;
+  marginHorizontal?: keyof Theme['spacing'] | number;
+  marginBottom?: keyof Theme['spacing'] | number;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -141,6 +143,13 @@ export const Card: React.FC<CardProps> = ({
   style,
   padding = 'md',
   onPress,
+  marginHorizontal,
+  marginBottom,
+  direction,
+  align,
+  justify,
+  gap,
+  wrap,
   ...props
 }) => {
   const { theme } = useTheme();
@@ -153,14 +162,33 @@ export const Card: React.FC<CardProps> = ({
       backgroundColor: theme.colors[backgroundColor],
       borderRadius: radiusValue,
       ...(elevation !== 'none' && theme.shadows[elevation]),
+      marginHorizontal: marginHorizontal
+        ? typeof marginHorizontal === 'number'
+          ? marginHorizontal
+          : theme.spacing[marginHorizontal]
+        : undefined,
+      marginBottom: marginBottom
+        ? typeof marginBottom === 'number'
+          ? marginBottom
+          : theme.spacing[marginBottom]
+        : undefined,
     };
-  }, [theme, backgroundColor, borderRadius, elevation]);
+  }, [theme, backgroundColor, borderRadius, elevation, marginHorizontal, marginBottom]);
 
   const Wrapper = onPress ? Pressable : View;
 
+  const layoutProps = {
+    padding,
+    ...(direction && { direction }),
+    ...(align && { align }),
+    ...(justify && { justify }),
+    ...(gap && { gap }),
+    ...(wrap && { wrap }),
+  };
+
   return (
     <Wrapper style={[cardStyle, style]} onPress={onPress}>
-      <Layout padding={padding} {...props}>
+      <Layout {...layoutProps} {...props}>
         {children}
       </Layout>
     </Wrapper>
@@ -226,5 +254,109 @@ export const SafeLayout: React.FC<SafeLayoutProps> = ({
     <SafeAreaView style={[safeStyle, style]} edges={edges}>
       <Layout {...props} />
     </SafeAreaView>
+  );
+};
+
+/**
+ * Box Component - Flexible container with theme support
+ * Similar to Layout but with additional styling props
+ */
+interface BoxProps extends ViewProps {
+  flexDirection?: 'row' | 'column';
+  alignItems?: 'center' | 'stretch' | 'flex-start' | 'flex-end';
+  justifyContent?:
+    | 'center'
+    | 'flex-start'
+    | 'flex-end'
+    | 'space-between'
+    | 'space-around'
+    | 'space-evenly';
+  backgroundColor?: keyof Theme['colors'];
+  borderRadius?: keyof Theme['borderRadius'] | number;
+  paddingHorizontal?: keyof Theme['spacing'] | number;
+  paddingVertical?: keyof Theme['spacing'] | number;
+  paddingTop?: keyof Theme['spacing'] | number;
+  marginVertical?: keyof Theme['spacing'] | number;
+  marginLeft?: keyof Theme['spacing'] | number;
+  flex?: number;
+  style?: ViewStyle;
+}
+
+export const Box: React.FC<BoxProps> = ({
+  flexDirection = 'column',
+  alignItems = 'stretch',
+  justifyContent,
+  backgroundColor,
+  borderRadius,
+  paddingHorizontal,
+  paddingVertical,
+  paddingTop,
+  marginVertical,
+  marginLeft,
+  flex,
+  style,
+  children,
+  ...props
+}) => {
+  const { theme } = useTheme();
+
+  const boxStyle = useMemo(
+    (): ViewStyle => ({
+      flexDirection,
+      alignItems,
+      justifyContent,
+      backgroundColor: backgroundColor ? theme.colors[backgroundColor] : undefined,
+      borderRadius: borderRadius
+        ? typeof borderRadius === 'number'
+          ? borderRadius
+          : theme.borderRadius[borderRadius]
+        : undefined,
+      paddingHorizontal: paddingHorizontal
+        ? typeof paddingHorizontal === 'number'
+          ? paddingHorizontal
+          : theme.spacing[paddingHorizontal]
+        : undefined,
+      paddingVertical: paddingVertical
+        ? typeof paddingVertical === 'number'
+          ? paddingVertical
+          : theme.spacing[paddingVertical]
+        : undefined,
+      paddingTop: paddingTop
+        ? typeof paddingTop === 'number'
+          ? paddingTop
+          : theme.spacing[paddingTop]
+        : undefined,
+      marginVertical: marginVertical
+        ? typeof marginVertical === 'number'
+          ? marginVertical
+          : theme.spacing[marginVertical]
+        : undefined,
+      marginLeft: marginLeft
+        ? typeof marginLeft === 'number'
+          ? marginLeft
+          : theme.spacing[marginLeft]
+        : undefined,
+      flex,
+    }),
+    [
+      flexDirection,
+      alignItems,
+      justifyContent,
+      backgroundColor,
+      borderRadius,
+      paddingHorizontal,
+      paddingVertical,
+      paddingTop,
+      marginVertical,
+      marginLeft,
+      flex,
+      theme,
+    ]
+  );
+
+  return (
+    <View style={[boxStyle, style]} {...props}>
+      {children}
+    </View>
   );
 };

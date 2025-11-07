@@ -13,17 +13,18 @@ import {
   TouchableOpacity,
   Modal,
 } from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import { useRoute, useNavigation } from '@react-navigation/native';
 import ImageViewer from 'react-native-image-zoom-viewer';
 import Icon from 'react-native-vector-icons/Ionicons'; // Import Ionicons
 import { useGetProductDetailsQuery } from '../../store/apiSlice';
-import { Layout, Row, Column } from '../../components/Layout/Layout';
+import { Layout, Row, Column, Box } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Typography } from '../../components/Typography/Typography';
 
 const ProductDetailsScreen: React.FC = () => {
   const { theme } = useTheme();
   const route = useRoute();
+  const navigation = useNavigation();
   const { productId } = route.params as { productId: string };
   const [isImageModalVisible, setIsImageModalVisible] = useState(false);
 
@@ -51,7 +52,7 @@ const ProductDetailsScreen: React.FC = () => {
   }
 
   const imagesForViewer = product.images?.length
-    ? product.images.map(img => ({ url: img.url }))
+    ? product.images.map((img: any) => ({ url: img.url }))
     : [{ url: 'https://via.placeholder.com/400x250' }];
 
   // Helper function to get category icon
@@ -98,6 +99,25 @@ const ProductDetailsScreen: React.FC = () => {
 
   return (
     <>
+      {/* Back Button Header */}
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        paddingHorizontal="md"
+        paddingVertical="sm"
+        backgroundColor="background"
+        paddingTop="xxl" // Account for status bar
+      >
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Box paddingVertical="xs" paddingHorizontal="xs">
+            <Icon name="arrow-back" size={24} color={theme.colors.text} />
+          </Box>
+        </TouchableOpacity>
+        <Box marginLeft="md" flex={1}>
+          <Typography variant="h6">Product Details</Typography>
+        </Box>
+      </Box>
+
       <ScrollView style={styles.container}>
         <TouchableOpacity onPress={() => setIsImageModalVisible(true)}>
           <Image

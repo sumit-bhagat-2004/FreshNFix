@@ -9,6 +9,9 @@ import TabNavigator from './TabNavigator'; // Import our new TabNavigator
 import ProductDetailsScreen from '../screens/main/ProductDetailsScreen';
 import CategoryProductsScreen from '../screens/main/CategoryProductsScreen';
 
+// NEW: Import the BarcodeScannerScreen
+import BarcodeScannerScreen from '../screens/main/BarcodeScannerScreen';
+
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
@@ -44,6 +47,18 @@ const MainNavigator: React.FC = () => {
           gestureEnabled: true, // Enable swipe back gesture
         }}
       />
+
+      {/* --- NEW BARCODE SCANNER SCREEN --- */}
+      <Stack.Screen
+        name="BarcodeScanner" // Matches the name in RootStackParamList
+        component={BarcodeScannerScreen}
+        options={{
+          headerShown: false, // No header needed for camera view
+          presentation: 'fullScreenModal', // Covers the whole screen
+          animation: 'fade_from_bottom', // Nice entry animation
+        }}
+      />
+      {/* --- END NEW SCREEN --- */}
     </Stack.Navigator>
   );
 };

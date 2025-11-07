@@ -18,6 +18,9 @@ export type RootStackParamList = {
   OrderDetails: { orderId: string };
   Checkout: { cartId?: string };
   Settings: undefined;
+
+  // NEW: Add BarcodeScannerScreen
+  BarcodeScanner: undefined;
 };
 
 // Main tab navigation

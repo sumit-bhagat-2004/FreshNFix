@@ -88,7 +88,18 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Specify the flavor dimension for react-native-camera
+        missingDimensionStrategy 'react-native-camera', 'general'
     }
+    
+    // Handle packaging conflicts between AndroidX and Support libraries
+    packagingOptions {
+        pickFirst 'META-INF/androidx.appcompat_appcompat.version'
+        pickFirst 'META-INF/androidx.core_core.version'
+        pickFirst 'META-INF/androidx.versionedparcelable_versionedparcelable.version'
+        exclude 'META-INF/proguard/androidx-*.pro'
+    }
+    
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -109,6 +120,23 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
+}
+
+// Force AndroidX and exclude old Support libraries
+configurations.all {
+    resolutionStrategy {
+        force 'androidx.core:core:1.16.0'
+        force 'androidx.appcompat:appcompat:1.7.0'
+        force 'androidx.versionedparcelable:versionedparcelable:1.1.1'
+    }
+    exclude group: 'com.android.support', module: 'appcompat-v7'
+    exclude group: 'com.android.support', module: 'support-compat'
+    exclude group: 'com.android.support', module: 'support-core-utils'
+    exclude group: 'com.android.support', module: 'support-core-ui'
+    exclude group: 'com.android.support', module: 'support-fragment'
+    exclude group: 'com.android.support', module: 'animated-vector-drawable'
+    exclude group: 'com.android.support', module: 'support-vector-drawable'
+    exclude group: 'com.android.support', module: 'versionedparcelable'
 }
 
 dependencies {

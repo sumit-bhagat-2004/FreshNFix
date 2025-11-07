@@ -208,3 +208,6 @@ export interface UserProductPreferences {
   recentlyViewed: string[]; // product IDs
   searchHistory: string[];
 }
+
+// NEW: Define the shape of our combined search results
+export type SearchResult = (Product & { type: 'product' }) | (Restaurant & { type: 'restaurant' });
