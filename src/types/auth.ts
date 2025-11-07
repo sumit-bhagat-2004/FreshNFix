@@ -3,6 +3,8 @@
  * Type definitions for AWS Cognito phone authentication
  */
 
+import { Address } from './user';
+
 export interface PhoneNumber {
   countryCode: string;
   nationalNumber: string;
@@ -16,6 +18,7 @@ export interface AuthUser {
   phoneNumber?: PhoneNumber | undefined;
   name?: string | undefined;
   phoneNumberVerified: boolean;
+  addresses?: Address[];
 }
 
 export interface CognitoPhoneAuth {

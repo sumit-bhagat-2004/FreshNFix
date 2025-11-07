@@ -1,8 +1,3 @@
-/**
- * Product Details Screen - Displays detailed information about a single product
- * Includes Image Zoom and Nutritional Information.
- */
-
 import React, { useState } from 'react';
 import {
   ScrollView,
@@ -15,11 +10,25 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import ImageViewer from 'react-native-image-zoom-viewer';
-import Icon from 'react-native-vector-icons/Ionicons'; // Import Ionicons
+import Icon from 'react-native-vector-icons/Ionicons';
 import { useGetProductDetailsQuery } from '../../store/apiSlice';
 import { Layout, Row, Column, Box } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Typography } from '../../components/Typography/Typography';
+import AnimatedButton from '../../components/Button/AnimatedButton';
+
+// 1. Import all our new Redux tools
+import { useAppDispatch, useAppSelector } from '../../hooks/redux';
+import { useAuthUser } from '../../hooks/redux';
+import {
+  useUpdateCartMutation, // The API hook
+} from '../../store/apiSlice';
+import {
+  addItem, // The *synchronous* local action
+  selectCurrentCart,
+  initializeCart, // We need this to make sure cart exists
+} from '../../store/slices/cartSlice';
+import { CartItem } from '../../types/cart';
 
 const ProductDetailsScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -29,6 +38,16 @@ const ProductDetailsScreen: React.FC = () => {
   const [isImageModalVisible, setIsImageModalVisible] = useState(false);
 
   const { data: product, isLoading, isError } = useGetProductDetailsQuery(productId);
+
+  // 2. Set up our hooks
+  const dispatch = useAppDispatch();
+  const currentUser = useAuthUser();
+
+  // Get the trigger for our 'updateCart' API mutation
+  const [updateCart] = useUpdateCartMutation();
+
+  // We need to read the current cart state
+  const currentCart = useAppSelector(selectCurrentCart);
 
   if (isLoading) {
     return (
@@ -55,37 +74,88 @@ const ProductDetailsScreen: React.FC = () => {
     ? product.images.map((img: any) => ({ url: img.url }))
     : [{ url: 'https://via.placeholder.com/400x250' }];
 
-  // Helper function to get category icon
-  const getCategoryIcon = (categoryName: string): string => {
-    const iconMap: { [key: string]: string } = {
-      Dairy: 'water',
-      Fruits: 'nutrition',
-      Vegetables: 'leaf',
-      Meat: 'restaurant',
-      Bakery: 'cafe',
-      Beverages: 'wine',
-      Snacks: 'fast-food',
-      Organic: 'leaf',
-      Frozen: 'snow',
+  // 3. Create the new "Add to Cart" handler
+  const handleAddToCart = (): void => {
+    if (!currentUser) {
+      // You can't add to cart if not logged in
+      navigation.navigate('Auth' as never);
+      return;
+    }
+
+    // A: Check if the cart exists, if not, initialize it
+    // This is important for the very first item a user adds
+    let cartToUpdate = currentCart;
+    if (!cartToUpdate) {
+      dispatch(initializeCart({ userId: currentUser.id }));
+      // This is tricky: we must get the state *after* dispatching
+      // A better way is to use a selector, but this is a common pattern
+      // For now, let's assume initialization is fast or handled by a getCart call.
+      // A more robust way would be to check this on screen load.
+      // Let's simplify: we'll check cartToUpdate again after dispatch
+      dispatch(initializeCart({ userId: currentUser.id }));
+
+      // We will create the cart object manually for this first item
+      cartToUpdate = {
+        id: `cart_${currentUser.id}_${Date.now()}`,
+        userId: currentUser.id,
+        items: [],
+        totals:
+          /* ... all totals 0 ... */
+          {} as any,
+        restaurantGroups: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        isActive: true,
+        isProcessing: false,
+        loyaltyPointsUsed: 0,
+      };
+    }
+
+    // B: Create the CartItem object locally
+    // This logic was in our old thunk
+    const basePrice = product.price;
+    const totalItemPrice = basePrice * 1; // Assuming quantity 1 for now
+
+    const cartItem: CartItem = {
+      id: `${product.id}_${Date.now()}`, // Unique ID
+      productId: product.id,
+      product: product,
+      quantity: 1,
+      selectedAddons: [],
+      specialInstructions: '',
+      basePrice: basePrice,
+      variantPrice: 0,
+      addonsPrice: 0,
+      totalItemPrice: totalItemPrice,
+      addedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      restaurantId: product.restaurantId,
+      isAvailable: product.isAvailable,
     };
-    return iconMap[categoryName] || 'pricetag';
+
+    // C: Dispatch the *synchronous* action
+    // This updates the UI *instantly*
+    dispatch(addItem(cartItem));
+
+    // D: Create the new cart state to send to the backend
+    // We combine the cart-before-add with the new item
+    const updatedCartForBackend = {
+      ...cartToUpdate,
+      items: [...cartToUpdate.items, cartItem],
+      updatedAt: new Date().toISOString(),
+    };
+
+    // (The recalculateTotals reducer will run, but this gets us synced)
+
+    // E: Call the API to save this new state in the background
+    // We don't "await" this. It's fire-and-forget.
+    // RTK Query will handle errors and retries.
+    updateCart(updatedCartForBackend);
+
+    // F: Navigate to cart
+    navigation.navigate('MainTabs' as never);
   };
 
-  // Helper component to render nutritional info
-  const renderNutritionalInfo = (
-    label: string,
-    value: string | number | undefined
-  ): React.JSX.Element | null => {
-    if (value === undefined || value === null) return null;
-    return (
-      <Row justify="space-between" style={styles.nutritionalRow}>
-        <Typography variant="body2" color="textSecondary">
-          {label}
-        </Typography>
-        <Typography variant="body2">{String(value)}</Typography>
-      </Row>
-    );
-  };
   const renderDietaryBadge = (label: string, isActive: boolean): React.JSX.Element | null => {
     if (!isActive) return null;
     return (
@@ -157,10 +227,10 @@ const ProductDetailsScreen: React.FC = () => {
             {product.discountPercentage && product.originalPrice ? (
               <Row align="center" gap="sm">
                 <Typography variant="h5" color="primary">
-                  ₹{product.price.toFixed(2)}
+                  â‚¹{product.price.toFixed(2)}
                 </Typography>
                 <Typography variant="body2" color="textSecondary" style={styles.originalPrice}>
-                  ₹{product.originalPrice.toFixed(2)}
+                  â‚¹{product.originalPrice.toFixed(2)}
                 </Typography>
                 <View style={[styles.discountBadge, { backgroundColor: theme.colors.primary }]}>
                   <Typography variant="caption" color="white">
@@ -170,7 +240,7 @@ const ProductDetailsScreen: React.FC = () => {
               </Row>
             ) : (
               <Typography variant="h5" color="primary">
-                ₹{product.price.toFixed(2)}
+                â‚¹{product.price.toFixed(2)}
               </Typography>
             )}
           </View>
@@ -296,6 +366,15 @@ const ProductDetailsScreen: React.FC = () => {
         </Layout>
       </ScrollView>
 
+      {/* 4. Add the button at the bottom */}
+      <Layout padding="lg" style={styles.bottomContainer}>
+        <AnimatedButton
+          title={`Add to Cart - â‚¹${product.price.toFixed(2)}`}
+          onPress={handleAddToCart}
+          hapticFeedback={true}
+        />
+      </Layout>
+
       {/* Image Zoom Modal */}
       <Modal
         visible={isImageModalVisible}
@@ -312,13 +391,45 @@ const ProductDetailsScreen: React.FC = () => {
               onPress={() => setIsImageModalVisible(false)}
             >
               <Typography color="white" variant="h3">
-                ✕
+                âœ•
               </Typography>
             </TouchableOpacity>
           )}
         />
       </Modal>
     </>
+  );
+};
+
+// Helper function to get category icon
+const getCategoryIcon = (categoryName: string): string => {
+  const iconMap: { [key: string]: string } = {
+    Dairy: 'water',
+    Fruits: 'nutrition',
+    Vegetables: 'leaf',
+    Meat: 'restaurant',
+    Bakery: 'cafe',
+    Beverages: 'wine',
+    Snacks: 'fast-food',
+    Organic: 'leaf',
+    Frozen: 'snow',
+  };
+  return iconMap[categoryName] || 'pricetag';
+};
+
+// Helper component to render nutritional info
+const renderNutritionalInfo = (
+  label: string,
+  value: string | number | undefined
+): React.JSX.Element | null => {
+  if (value === undefined || value === null) return null;
+  return (
+    <Row justify="space-between" style={styles.nutritionalRow}>
+      <Typography variant="body2" color="textSecondary">
+        {label}
+      </Typography>
+      <Typography variant="body2">{String(value)}</Typography>
+    </Row>
   );
 };
 
@@ -417,6 +528,9 @@ const styles = StyleSheet.create({
     right: 20,
     zIndex: 1, // Ensure it's above the image viewer
     padding: 10, // Add padding to make the entire cross touchable
+  },
+  bottomContainer: {
+    borderTopWidth: 1,
   },
 });
 

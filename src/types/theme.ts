@@ -12,6 +12,7 @@ export interface Theme {
   colors: {
     primary: string; // Main app color (buttons, links)
     primaryDark: string; // Darker version of primary
+    primaryMuted: string; // Muted version of primary for backgrounds
     secondary: string; // Secondary accent color
     background: string; // Main background color
     surface: string; // Card/container backgrounds

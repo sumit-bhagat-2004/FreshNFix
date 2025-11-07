@@ -12,6 +12,7 @@ export const lightTheme: Theme = {
     // Main brand colors
     primary: '#158bd5', // Your primary blue
     primaryDark: '#106aa8', // A darker blue for pressed states
+    primaryMuted: '#E3F2FD', // A very light blue for backgrounds
     secondary: '#6c757d', // A neutral gray for accents
 
     // Background colors
@@ -67,6 +68,7 @@ export const darkTheme: Theme = {
   ...lightTheme, // Start with the same spacing, etc.
   colors: {
     ...lightTheme.colors, // Keep the same primary, error, success colors
+    primaryMuted: '#1E3A5F', // A muted blue for dark theme backgrounds
 
     // Override background colors for a deep blue dark mode
     background: '#0B132B', // A very dark navy blue

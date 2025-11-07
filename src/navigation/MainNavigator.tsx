@@ -12,6 +12,9 @@ import CategoryProductsScreen from '../screens/main/CategoryProductsScreen';
 // NEW: Import the BarcodeScannerScreen
 import BarcodeScannerScreen from '../screens/main/BarcodeScannerScreen';
 
+// Import the CheckoutScreen
+import { CheckoutScreen } from '../screens/main/CheckoutScreen';
+
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
@@ -59,6 +62,17 @@ const MainNavigator: React.FC = () => {
         }}
       />
       {/* --- END NEW SCREEN --- */}
+
+      {/* --- CHECKOUT SCREEN --- */}
+      <Stack.Screen
+        name="Checkout"
+        component={CheckoutScreen}
+        options={{
+          headerShown: true, // You might want a header on this screen
+          title: 'Checkout',
+        }}
+      />
+      {/* --- END CHECKOUT SCREEN --- */}
     </Stack.Navigator>
   );
 };

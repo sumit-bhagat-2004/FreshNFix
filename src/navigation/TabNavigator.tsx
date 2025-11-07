@@ -6,6 +6,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import HomeScreen from '../screens/main/HomeScreen';
 import RestaurantListScreen from '../screens/main/RestaurantListScreen';
+import { CartScreen } from '../screens/main/CartScreen';
 import { useTheme } from '../contexts/ThemeContext';
 import Icon from 'react-native-vector-icons/Ionicons'; // Using Ionicons for icons
 
@@ -24,6 +25,8 @@ const getTabBarIcon = (
     iconName = focused ? 'home' : 'home-outline';
   } else if (route.name === 'Restaurants') {
     iconName = focused ? 'restaurant' : 'restaurant-outline';
+  } else if (route.name === 'Cart') {
+    iconName = focused ? 'basket' : 'basket-outline';
   } else {
     iconName = 'help-circle-outline';
   }
@@ -50,6 +53,7 @@ const TabNavigator: React.FC = () => {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Restaurants" component={RestaurantListScreen} />
+      <Tab.Screen name="Cart" component={CartScreen} />
     </Tab.Navigator>
   );
 };

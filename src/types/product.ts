@@ -183,21 +183,6 @@ export interface ProductSearchResult {
   };
 }
 
-// Cart integration
-export interface CartItem {
-  id: string;
-  product: Product;
-  quantity: number;
-  selectedVariant?: ProductVariant;
-  selectedAddons: Array<{
-    addon: ProductAddon;
-    quantity: number;
-  }>;
-  specialInstructions?: string;
-  totalPrice: number;
-  addedAt: string;
-}
-
 // User preferences
 export interface UserProductPreferences {
   favoriteCategories: string[];
@@ -208,6 +193,3 @@ export interface UserProductPreferences {
   recentlyViewed: string[]; // product IDs
   searchHistory: string[];
 }
-
-// NEW: Define the shape of our combined search results
-export type SearchResult = (Product & { type: 'product' }) | (Restaurant & { type: 'restaurant' });

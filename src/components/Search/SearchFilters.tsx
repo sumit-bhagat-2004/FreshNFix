@@ -284,10 +284,10 @@ export const SearchFiltersComponent: React.FC<SearchFiltersProps> = ({ visible, 
               <Typography variant="h3">Price Range</Typography>
               <Row style={StyleSheet.flatten([styles.filterRow, { gap: theme.spacing.sm }])}>
                 {[
-                  { label: 'Under $10', min: 0, max: 10 },
-                  { label: '$10 - $20', min: 10, max: 20 },
-                  { label: '$20 - $30', min: 20, max: 30 },
-                  { label: 'Over $30', min: 30, max: 999 },
+                  { label: 'Under ₹10', min: 0, max: 10 },
+                  { label: '₹10 - ₹20', min: 10, max: 20 },
+                  { label: '₹20 - ₹30', min: 20, max: 30 },
+                  { label: 'Over ₹30', min: 30, max: 999 },
                 ].map(range => {
                   const isSelected =
                     localFilters.priceRange?.min === range.min &&

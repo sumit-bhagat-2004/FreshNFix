@@ -61,7 +61,7 @@ const SearchResultItem: React.FC<{
             {item.product.name}
           </Typography>
           <Typography variant="caption" color="textSecondary">
-            Product • ${item.product.price?.toFixed(2)}
+            Product • ₹{item.product.price?.toFixed(2)}
           </Typography>
         </Box>
       </Card>

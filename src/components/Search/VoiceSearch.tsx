@@ -122,8 +122,8 @@ const VoiceSearch: React.FC<VoiceSearchProps> = ({
       [
         {
           text: 'Open Play Store',
-          onPress: () =>
-            Linking.openURL('market://details?id=com.google.android.googlequicksearchbox'),
+          onPress: async (): Promise<void> =>
+            await Linking.openURL('market://details?id=com.google.android.googlequicksearchbox'),
         },
         { text: 'OK' },
       ]

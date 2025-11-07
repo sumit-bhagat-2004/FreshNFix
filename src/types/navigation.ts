@@ -27,6 +27,7 @@ export type RootStackParamList = {
 export type MainTabParamList = {
   Home: undefined;
   Restaurants: undefined;
+  Cart: undefined;
 };
 
 // Home stack (nested in Home tab)

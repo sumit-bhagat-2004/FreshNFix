@@ -7,6 +7,8 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 // MODIFIED: Import RootState from store
 import { RootState } from './store';
 import { Product, ProductCategory } from '../types/product';
+// 1. Import our new cart types
+import { ShoppingCart, Order } from '../types/cart';
 
 // Base query configuration (no change)
 const baseQuery = fetchBaseQuery({
@@ -26,7 +28,7 @@ export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
   // MODIFIED: Added "Search" tag
-  tagTypes: ['Product', 'Category', 'Store', 'User', 'Search'],
+  tagTypes: ['Product', 'Category', 'Store', 'User', 'Search', 'Cart', 'Orders'], // 2. Add 'Cart' and 'Orders'
   endpoints: builder => ({
     // --- EXISTING AUTH ENDPOINTS (No Change) ---
     getUserProfile: builder.query({
@@ -306,6 +308,81 @@ export const apiSlice = createApi({
         },
       }),
     }),
+
+    // --- 3. ADD THE NEW CART & ORDER ENDPOINTS BELOW ---
+
+    /**
+     * Get Cart Endpoint
+     * Corresponds to our `getCart` Lambda
+     */
+    getCart: builder.query<ShoppingCart, string>({
+      query: userId => ({
+        url: 'cart',
+        method: 'GET',
+        // This passes the userId as a query string: /cart?userId=...
+        params: { userId },
+      }),
+      providesTags: ['Cart'], // Links this query to the 'Cart' tag
+    }),
+
+    /**
+     * Update Cart Endpoint (No changes)
+     * Corresponds to our `updateCart` Lambda
+     */
+    updateCart: builder.mutation<ShoppingCart, ShoppingCart>({
+      query: cart => ({
+        url: 'cart',
+        method: 'POST',
+        // The 'cart' object is automatically sent as the JSON body
+        body: cart,
+      }),
+      invalidatesTags: ['Cart'], // Clears the 'Cart' cache, forcing a refetch
+    }),
+
+    // --- 1. ADD THIS NEW ENDPOINT ---
+    /**
+     * Create Razorpay Order Endpoint
+     * Corresponds to our `createRazorpayOrder` Lambda
+     */
+    createRazorpayOrder: builder.mutation<
+      { orderId: string; amount: number; currency: string }, // What it returns
+      { amount: number; currency: string } // What we send (in paise)
+    >({
+      query: ({ amount, currency }) => ({
+        url: 'createRazorpayOrder',
+        method: 'POST',
+        body: { amount, currency },
+      }),
+      // This doesn't need to invalidate any tags
+    }),
+
+    // --- 2. UPDATE THIS EXISTING ENDPOINT ---
+    /**
+     * Create Order Endpoint (Now with signature verification)
+     * Corresponds to our `createOrder` Lambda
+     */
+    createOrder: builder.mutation<
+      Order, // What it returns
+      {
+        // What we send
+        cart: ShoppingCart;
+        razorpay_payment_id: string;
+        razorpay_order_id: string;
+        razorpay_signature: string;
+      }
+    >({
+      query: ({ cart, razorpay_payment_id, razorpay_order_id, razorpay_signature }) => ({
+        url: 'order',
+        method: 'POST',
+        body: {
+          cart,
+          razorpay_payment_id,
+          razorpay_order_id,
+          razorpay_signature,
+        },
+      }),
+      invalidatesTags: ['Cart', 'Orders'],
+    }),
   }),
 });
 
@@ -339,6 +416,12 @@ export const {
   useDeleteSavedSearchMutation,
   useLookupProductByBarcodeQuery,
   useSearchByImageMutation,
+
+  // 4. EXPORT THE NEW HOOKS
+  useGetCartQuery,
+  useUpdateCartMutation,
+  useCreateRazorpayOrderMutation, // Add this
+  useCreateOrderMutation, // This one was already here
 } = apiSlice;
 
 // Export the reducer

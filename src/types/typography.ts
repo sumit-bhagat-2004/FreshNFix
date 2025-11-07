@@ -66,6 +66,6 @@ export interface LayoutProps {
     | 'space-around'
     | 'space-evenly';
   wrap?: 'nowrap' | 'wrap' | 'wrap-reverse';
-  style?: ViewStyle;
+  style?: ViewStyle | ViewStyle[];
   testID?: string;
 }

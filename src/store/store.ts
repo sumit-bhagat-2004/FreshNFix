@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import authReducer from './slices/authSlice';
 import signUpReducer from './slices/signUpSlice';
 import searchReducer from './slices/searchSlice';
+import cartReducer from './slices/cartSlice';
 import { apiSlice } from './apiSlice';
 
 // Persistence configuration
@@ -28,7 +29,7 @@ const persistConfig = {
   storage: AsyncStorage,
   version: 1,
   // Only persist the 'auth' slice and 'searchHistory' from the search slice
-  whitelist: ['auth', 'search'],
+  whitelist: ['auth', 'search', 'cart'],
   // We don't want to persist the entire search state (like results),
   // so we'll blacklist parts of it.
   // (Note: This requires a nested persist config, for now, persisting 'search' is fine)
@@ -38,6 +39,7 @@ const rootReducer = combineReducers({
   auth: authReducer,
   signUp: signUpReducer,
   search: searchReducer,
+  cart: cartReducer,
   [apiSlice.reducerPath]: apiSlice.reducer,
 });
 
@@ -48,7 +50,16 @@ export const store = configureStore({
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+        ignoredActions: [
+          FLUSH,
+          REHYDRATE,
+          PAUSE,
+          PERSIST,
+          PURGE,
+          REGISTER,
+          'cart/addItem/fulfilled',
+        ],
+        ignoredPaths: ['cart.currentCart.items'], // Ignoring non-serializable data in cart items if any
       },
     }).concat(apiSlice.middleware),
 });
