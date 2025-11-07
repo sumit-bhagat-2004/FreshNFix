@@ -26,6 +26,9 @@ import { SearchResult } from '../../types/search';
 // Define props for navigation
 interface HomeScreenProps {}
 
+// Image styles
+const imageStyle = { width: 60, height: 60, borderRadius: 8 };
+
 // --- NEW: Updated SearchResultItem ---
 // This now renders the more complex SearchResult type
 const SearchResultItem: React.FC<{
@@ -44,10 +47,13 @@ const SearchResultItem: React.FC<{
       >
         <FastImage
           source={{
-            uri: item.product.images?.[0]?.url || 'https://via.placeholder.com/60x60',
+            uri:
+              item.product.images?.[0]?.url ||
+              item.product.images?.[0]?.thumbnailUrl ||
+              'https://via.placeholder.com/60x60',
             priority: FastImage.priority.normal,
           }}
-          style={{ width: 60, height: 60, borderRadius: 8 }} // eslint-disable-line react-native/no-inline-styles
+          style={imageStyle}
           resizeMode={FastImage.resizeMode.cover}
         />
         <Box marginLeft="sm" flex={1}>
@@ -55,7 +61,7 @@ const SearchResultItem: React.FC<{
             {item.product.name}
           </Typography>
           <Typography variant="caption" color="textSecondary">
-            Product
+            Product • ${item.product.price?.toFixed(2)}
           </Typography>
         </Box>
       </Card>
@@ -77,7 +83,7 @@ const SearchResultItem: React.FC<{
             uri: item.restaurant.logo || 'https://via.placeholder.com/60x60',
             priority: FastImage.priority.normal,
           }}
-          style={{ width: 60, height: 60, borderRadius: 8 }} // eslint-disable-line react-native/no-inline-styles
+          style={imageStyle}
           resizeMode={FastImage.resizeMode.cover}
         />
         <Box marginLeft="sm" flex={1}>
@@ -85,7 +91,7 @@ const SearchResultItem: React.FC<{
             {item.restaurant.name}
           </Typography>
           <Typography variant="caption" color="textSecondary">
-            Restaurant
+            Restaurant • {item.restaurant.rating?.toFixed(1)} ⭐
           </Typography>
         </Box>
       </Card>
@@ -119,6 +125,7 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
   } = useAdvancedSearchQuery(
     {
       query: currentQuery,
+      userId: userId, // Add userId parameter
       filters: currentFilters,
       sorting: currentSorting,
       page: currentPage, // Use the state variable for page number

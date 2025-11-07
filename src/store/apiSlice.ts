@@ -141,15 +141,18 @@ export const apiSlice = createApi({
     advancedSearch: builder.query({
       query: ({
         query,
+        userId,
         filters = {},
         sorting = { sortBy: 'relevance', order: 'desc' },
         location,
         page = 1,
         limit = 20,
       }) => ({
+        // Use the advanced search endpoint and `q` param per backend contract
         url: 'search/advanced',
         params: {
           q: query,
+          ...(userId ? { userId } : {}),
           page,
           limit,
           sort_by: sorting.sortBy,
@@ -163,6 +166,22 @@ export const apiSlice = createApi({
         },
       }),
       providesTags: ['Product', 'Store'],
+      // Transform the API response to match SearchResult interface
+      transformResponse: (response: any) => {
+        console.log('🔄 Raw API Response:', response);
+
+        // The API is now returning data in the correct SearchResult format
+        // Just ensure we have the expected structure
+        if (!response || !response.results) {
+          console.log('⚠️ No results in response, returning empty');
+          return { results: [], totalCount: 0, hasMore: false };
+        }
+
+        console.log('✅ API returned properly formatted results:', response.results.length);
+
+        // Return as-is since the API now matches our SearchResult interface
+        return response;
+      },
       // Merge results for infinite scroll
       serializeQueryArgs: ({ queryArgs }) => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars

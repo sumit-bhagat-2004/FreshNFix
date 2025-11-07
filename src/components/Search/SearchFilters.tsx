@@ -216,11 +216,10 @@ export const SearchFiltersComponent: React.FC<SearchFiltersProps> = ({ visible, 
               <Typography variant="h3">Sort By</Typography>
               <Card padding="md">
                 {renderSortOption('relevance', 'Relevance')}
+                {renderSortOption('popularity', 'Popularity: High to Low')}
                 {renderSortOption('price_low', 'Price: Low to High')}
                 {renderSortOption('price_high', 'Price: High to Low')}
                 {renderSortOption('rating', 'Rating: High to Low')}
-                {renderSortOption('popularity', 'Popularity')}
-                {renderSortOption('newest', 'Newest')}
                 {renderSortOption('distance', 'Distance: Nearest First')}
               </Card>
             </Column>

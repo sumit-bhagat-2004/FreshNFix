@@ -61,16 +61,18 @@ const SearchInput = React.forwardRef<TextInput, SearchInputProps>(
     // Local state for input value and focus
     const [inputValue, setInputValue] = useState(currentQuery);
     const [isFocused, setIsFocused] = useState(false);
-    const [isSpeechRecognitionAvailable, setIsSpeechRecognitionAvailable] = useState<boolean | null>(null);
+    const [isSpeechRecognitionAvailable, setIsSpeechRecognitionAvailable] = useState<
+      boolean | null
+    >(null);
 
     // Voice search setup
     React.useEffect(() => {
       // --- NEW: Check availability on mount ---
       if (Voice && typeof Voice.isAvailable === 'function') {
         Voice.isAvailable()
-          .then(isAvailable => {
+          .then((isAvailable: boolean | number) => {
             console.log('Voice Recognition Available:', isAvailable);
-            setIsSpeechRecognitionAvailable(isAvailable);
+            setIsSpeechRecognitionAvailable(Boolean(isAvailable));
           })
           .catch(error => {
             console.error('Error checking voice availability:', error);

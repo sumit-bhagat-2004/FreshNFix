@@ -36,7 +36,7 @@ export const Typography: React.FC<TypographyProps> = ({
   const { width: screenWidth } = useWindowDimensions();
 
   // Create responsive text style
-  const textStyle = useMemo((): TextStyle => {
+  const textStyle = useMemo((): TextStyle | TextStyle[] => {
     const baseStyle = typography[variant];
     const responsiveFontSize = getResponsiveFontSize(baseStyle.fontSize!, screenWidth);
 
@@ -55,10 +55,19 @@ export const Typography: React.FC<TypographyProps> = ({
       textColor = theme.colors.text;
     }
 
-    return {
+    const themeStyle: TextStyle = {
       ...baseStyle,
       fontSize: responsiveFontSize,
       color: textColor,
+    };
+
+    // If style is an array, combine it properly
+    if (Array.isArray(style)) {
+      return [themeStyle, ...style];
+    }
+
+    return {
+      ...themeStyle,
       ...style,
     };
   }, [variant, color, theme.colors, screenWidth, style]);

@@ -122,14 +122,15 @@ const VoiceSearch: React.FC<VoiceSearchProps> = ({
       [
         {
           text: 'Open Play Store',
-          onPress: () => Linking.openURL('market://details?id=com.google.android.googlequicksearchbox'),
+          onPress: () =>
+            Linking.openURL('market://details?id=com.google.android.googlequicksearchbox'),
         },
         { text: 'OK' },
       ]
     );
   };
 
-  const startVoiceSearch = async (): Promise<void> => {
+  const startVoiceSearch: () => Promise<void> = async () => {
     try {
       console.log('VoiceSearch: Starting voice search...');
 
@@ -196,15 +197,11 @@ const VoiceSearch: React.FC<VoiceSearchProps> = ({
 
       // Fallback guidance if start fails due to missing/disabled Google app
       if (Platform.OS === 'android') {
-        await handleUnavailableRecognizer(
-          error instanceof Error ? error.message : 'Unknown error'
-        );
+        await handleUnavailableRecognizer(error instanceof Error ? error.message : 'Unknown error');
       } else {
         Alert.alert(
           'Error',
-          `Failed to start voice search: ${
-            error instanceof Error ? error.message : 'Unknown error'
-          }. Please try again.`
+          `Failed to start voice search: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`
         );
       }
     }

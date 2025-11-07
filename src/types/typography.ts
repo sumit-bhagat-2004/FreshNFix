@@ -33,7 +33,7 @@ export interface TypographyProps {
   variant: TypographyVariant;
   color?: keyof Theme['colors'] | string;
   children: React.ReactNode;
-  style?: TextStyle;
+  style?: TextStyle | TextStyle[];
   numberOfLines?: number;
   ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
   onPress?: () => void;

@@ -190,7 +190,11 @@ const BarcodeScannerScreen: React.FC = () => {
                 />
                 <Typography
                   variant="body2"
-                  style={[styles.secondaryButtonText, isProcessing && styles.disabledText]}
+                  style={
+                    isProcessing
+                      ? [styles.secondaryButtonText, styles.disabledText]
+                      : styles.secondaryButtonText
+                  }
                 >
                   Manual
                 </Typography>
@@ -202,7 +206,7 @@ const BarcodeScannerScreen: React.FC = () => {
               >
                 <Typography
                   variant="body1"
-                  style={[styles.buttonText, isProcessing && styles.disabledText]}
+                  style={[styles.buttonText, ...(isProcessing ? [styles.disabledText] : [])]}
                 >
                   Cancel
                 </Typography>
