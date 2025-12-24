@@ -118,3 +118,6 @@ ios/build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Nested corrupted directory
+FreshNFix-Delivery/FreshNFix-Delivery/
