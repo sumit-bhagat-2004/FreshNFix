@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "624296305039",
+    "project_id": "freshnfix-f8c4a",
+    "storage_bucket": "freshnfix-f8c4a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:624296305039:android:028b52f61dea452dd3abfa",
+        "android_client_info": {
+          "package_name": "com.freshnfix"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSz9dI6ySI5aJ-zF9n2UVzxZ2Pw_gOLaY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

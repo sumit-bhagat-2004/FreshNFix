@@ -1,0 +1,31 @@
+{
+  "auth": {
+    "user_pool_id": "YOUR_AWS_REGION_YOUR_USER_POOL_ID",
+    "aws_region": "YOUR_AWS_REGION",
+    "user_pool_client_id": "YOUR_USER_POOL_CLIENT_ID",
+    "identity_pool_id": "YOUR_AWS_REGION:YOUR_IDENTITY_POOL_ID",
+    "mfa_methods": [
+      "SMS_MFA"
+    ],
+    "standard_required_attributes": [
+      "sub",
+      "phone_number"
+    ],
+    "username_attributes": [
+      "phone_number"
+    ],
+    "user_verification_types": [
+      "phone_number"
+    ],
+    "mfa_configuration": "NONE",
+    "password_policy": {
+      "min_length": 8,
+      "require_lowercase": true,
+      "require_numbers": true,
+      "require_symbols": true,
+      "require_uppercase": true
+    },
+    "unauthenticated_identities_enabled": true
+  },
+  "version": "1.4"
+}
