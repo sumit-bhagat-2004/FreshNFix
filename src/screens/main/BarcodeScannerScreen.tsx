@@ -1,50 +1,82 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
+import { View, TouchableOpacity, StyleSheet, TextInput, Alert, Modal, Linking } from 'react-native';
 import {
-  StyleSheet,
-  View,
-  Alert,
-  TouchableOpacity,
-  ActivityIndicator,
-  TextInput,
-  Modal,
-} from 'react-native';
-import QRCodeScanner from 'react-native-qrcode-scanner';
-import { RNCamera } from 'react-native-camera';
+  Camera,
+  useCameraDevice,
+  useCodeScanner,
+  useCameraPermission,
+} from 'react-native-vision-camera';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { apiSlice } from '../../store/apiSlice';
-import { useAppDispatch } from '../../hooks/redux';
-import { stopBarcodeScanning } from '../../store/slices/searchSlice';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { Typography } from '../../components/Typography/Typography';
-import Icon from 'react-native-vector-icons/Feather';
+import { apiSlice } from '../../store/apiSlice';
+import { GroceryLoader } from '../../components/Loading/LoadingComponents';
 import type { RootStackParamList } from '../../types/navigation';
 
 const BarcodeScannerScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const dispatch = useAppDispatch();
   const [isProcessing, setIsProcessing] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [manualBarcode, setManualBarcode] = useState('');
-  const scannerRef = useRef<QRCodeScanner>(null);
+  const [isScanning, setIsScanning] = useState(true);
+
+  // Camera permissions and device
+  const { hasPermission, requestPermission } = useCameraPermission();
+  const device = useCameraDevice('back');
 
   // Use a "lazy" query. This gives us a function to call manually.
   const [triggerLookup, { isLoading, isFetching }] = apiSlice.useLazyLookupProductByBarcodeQuery();
 
-  const handleBarCodeRead = async (e: { data: string }): Promise<void> => {
-    const barcode = e.data;
+  // Request camera permission on mount
+  React.useEffect(() => {
+    if (!hasPermission) {
+      requestPermission().then(granted => {
+        if (!granted) {
+          Alert.alert(
+            'Camera Permission Required',
+            'Please grant camera access in settings to scan barcodes.',
+            [
+              { text: 'Cancel', style: 'cancel', onPress: (): void => navigation.goBack() },
+              {
+                text: 'Open Settings',
+                onPress: async (): Promise<void> => {
+                  await Linking.openSettings();
+                },
+              },
+            ]
+          );
+        }
+      });
+    }
+  }, [hasPermission, requestPermission, navigation]);
 
+  // Configure barcode scanner
+  const codeScanner = useCodeScanner({
+    codeTypes: ['qr', 'ean-13', 'ean-8', 'code-128', 'code-39', 'upc-a', 'upc-e'],
+    onCodeScanned: (codes): void => {
+      if (isScanning && codes.length > 0 && !isProcessing && !isLoading && !isFetching) {
+        const barcode = codes[0]?.value;
+        if (barcode) {
+          handleBarCodeRead(barcode);
+        }
+      }
+    },
+  });
+
+  const handleBarCodeRead = async (barcode: string): Promise<void> => {
     // Prevent multiple simultaneous processing
-    if (isProcessing || isLoading || isFetching) return;
+    if (isProcessing || isLoading || isFetching || !barcode) return;
 
     console.log('Barcode scanned:', barcode);
     setIsProcessing(true);
+    setIsScanning(false);
 
     try {
       // Call our API to look up the product
       const product = await triggerLookup(barcode).unwrap();
 
       // We found it!
-      dispatch(stopBarcodeScanning());
       Alert.alert('Product Found!', product.name, [
         {
           text: 'View Product',
@@ -65,7 +97,6 @@ const BarcodeScannerScreen: React.FC = () => {
     } catch (error) {
       // API returned an error (e.g., 404 Not Found)
       console.error('Barcode lookup failed:', error);
-      dispatch(stopBarcodeScanning());
       Alert.alert(
         'Product Not Found',
         "Sorry, we don't have this product in our catalog. Would you like to try scanning again?",
@@ -75,12 +106,7 @@ const BarcodeScannerScreen: React.FC = () => {
             onPress: (): void => {
               // Reactivate scanner for another attempt
               setIsProcessing(false);
-              // Small delay to prevent immediate re-scan of same barcode
-              setTimeout(() => {
-                if (scannerRef.current) {
-                  scannerRef.current.reactivate();
-                }
-              }, 1000);
+              setIsScanning(true);
             },
           },
           {
@@ -113,7 +139,6 @@ const BarcodeScannerScreen: React.FC = () => {
 
     try {
       const product = await triggerLookup(manualBarcode.trim()).unwrap();
-      dispatch(stopBarcodeScanning());
       Alert.alert('Product Found!', product.name, [
         {
           text: 'View Product',
@@ -124,7 +149,6 @@ const BarcodeScannerScreen: React.FC = () => {
       ]);
     } catch (error) {
       console.error('Manual barcode lookup failed:', error);
-      dispatch(stopBarcodeScanning());
       Alert.alert('Product Not Found', "Sorry, we don't have this product in our catalog.", [
         {
           text: 'Try Again',
@@ -145,79 +169,105 @@ const BarcodeScannerScreen: React.FC = () => {
   };
 
   const handleCancel = (): void => {
-    dispatch(stopBarcodeScanning());
     navigation.goBack();
   };
 
+  // Loading or no permission states
+  if (!hasPermission) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.permissionContainer}>
+          <GroceryLoader size={60} message="Requesting Camera Permission..." />
+        </View>
+      </View>
+    );
+  }
+
+  if (device == null) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.permissionContainer}>
+          <Icon name="camera-off" size={64} color="#FF3B30" />
+          <Typography variant="h3" style={styles.permissionText}>
+            No Camera Found
+          </Typography>
+          <TouchableOpacity style={styles.primaryButton} onPress={handleCancel}>
+            <Typography variant="body1" style={styles.buttonText}>
+              Go Back
+            </Typography>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <QRCodeScanner
-        ref={scannerRef}
-        onRead={handleBarCodeRead}
-        flashMode={RNCamera.Constants.FlashMode.auto}
-        reactivate={false} // Disable auto-reactivation, we'll handle it manually
-        reactivateTimeout={0} // No timeout needed
-        topContent={
-          <View style={styles.topContent}>
-            <Typography variant="h2" color="white" style={styles.centerText}>
-              Scan Product Barcode
-            </Typography>
-            <Typography variant="body2" color="white" style={styles.subtitleText}>
-              Position the barcode within the frame
-            </Typography>
-          </View>
-        }
-        bottomContent={
-          <View style={styles.bottomContent}>
-            {isProcessing && (
-              <View style={styles.processingContainer}>
-                <ActivityIndicator size="large" color="#ffffff" />
-                <Typography variant="body1" color="white" style={styles.processingText}>
-                  Looking up product...
-                </Typography>
-              </View>
-            )}
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={() => setShowManualEntry(true)}
-                disabled={isProcessing}
-              >
-                <Icon
-                  name="edit"
-                  size={16}
-                  color={isProcessing ? 'rgba(255,255,255,0.5)' : 'white'}
-                />
-                <Typography
-                  variant="body2"
-                  style={
-                    isProcessing
-                      ? [styles.secondaryButtonText, styles.disabledText]
-                      : styles.secondaryButtonText
-                  }
-                >
-                  Manual
-                </Typography>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.primaryButton}
-                onPress={handleCancel}
-                disabled={isProcessing}
-              >
-                <Typography
-                  variant="body1"
-                  style={[styles.buttonText, ...(isProcessing ? [styles.disabledText] : [])]}
-                >
-                  Cancel
-                </Typography>
-              </TouchableOpacity>
+      <Camera
+        style={styles.camera}
+        device={device}
+        isActive={!isProcessing && !showManualEntry}
+        codeScanner={codeScanner}
+      >
+        {/* Top content */}
+        <View style={styles.topContent}>
+          <Typography variant="h2" color="white" style={styles.centerText}>
+            Scan Product Barcode
+          </Typography>
+          <Typography variant="body2" color="white" style={styles.subtitleText}>
+            Position the barcode within the frame
+          </Typography>
+        </View>
+
+        {/* Scanning frame marker */}
+        <View style={styles.markerContainer}>
+          <View style={styles.marker} />
+        </View>
+
+        {/* Bottom content */}
+        <View style={styles.bottomContent}>
+          {isProcessing && (
+            <View style={styles.processingContainer}>
+              <GroceryLoader size={50} message="Looking up product..." />
             </View>
+          )}
+          <View style={styles.buttonRow}>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() => setShowManualEntry(true)}
+              disabled={isProcessing}
+            >
+              <Icon
+                name="edit"
+                size={16}
+                color={isProcessing ? 'rgba(255,255,255,0.5)' : 'white'}
+              />
+              <Typography
+                variant="body2"
+                style={
+                  isProcessing
+                    ? [styles.secondaryButtonText, styles.disabledText]
+                    : styles.secondaryButtonText
+                }
+              >
+                Manual
+              </Typography>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={handleCancel}
+              disabled={isProcessing}
+            >
+              <Typography
+                variant="body1"
+                style={[styles.buttonText, ...(isProcessing ? [styles.disabledText] : [])]}
+              >
+                Cancel
+              </Typography>
+            </TouchableOpacity>
           </View>
-        }
-        cameraStyle={isProcessing ? styles.cameraProcessing : styles.cameraNormal}
-        showMarker={true}
-        markerStyle={styles.marker}
-      />
+        </View>
+      </Camera>
 
       {/* Manual Entry Modal */}
       <Modal
@@ -267,10 +317,26 @@ const BarcodeScannerScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#000',
+  },
+  camera: {
+    flex: 1,
+  },
+  permissionContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  permissionText: {
+    textAlign: 'center',
+    color: '#fff',
+    marginTop: 20,
   },
   topContent: {
     padding: 16,
     alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   centerText: {
     textAlign: 'center',
@@ -281,9 +347,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     opacity: 0.9,
   },
+  markerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  marker: {
+    width: 250,
+    height: 250,
+    borderWidth: 2,
+    borderColor: '#00FF00',
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+  },
   bottomContent: {
     padding: 16,
     alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   processingContainer: {
     alignItems: 'center',
@@ -332,10 +412,6 @@ const styles = StyleSheet.create({
   cameraProcessing: {
     flex: 1,
     opacity: 0.7,
-  },
-  marker: {
-    borderColor: '#00FF00',
-    borderWidth: 2,
   },
   modalOverlay: {
     flex: 1,

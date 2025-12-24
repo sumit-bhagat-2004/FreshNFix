@@ -32,9 +32,9 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We need your location to show relevant search results and restaurants near you.</string>
+	<string>This app needs location access to show delivery tracking</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>We need your location to show relevant search results and restaurants near you.</string>
+	<string>This app needs location access to show delivery tracking</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>We need your location to show relevant search results and restaurants near you.</string>
 	<key>UILaunchStoryboardName</key>
@@ -62,6 +62,12 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>This app needs access to speech recognition for voice search</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app needs access to the camera to scan barcodes</string>
+	<string>This app needs access to your camera to let you take a new profile picture and scan barcodes.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>This app needs access to your photo library to let you select a profile picture.</string>
+	<key>NSUserNotificationsUsageDescription</key>
+	<string>This app needs notification permissions to send you order updates and delivery status</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to authorize payments securely</string>
 </dict>
 </plist>

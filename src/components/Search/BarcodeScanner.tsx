@@ -1,13 +1,18 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Alert,
   View,
   TouchableOpacity,
-  Platform,
-  PermissionsAndroid,
+  Linking,
+  ActivityIndicator,
 } from 'react-native';
-import { RNCamera } from 'react-native-camera';
+import {
+  Camera,
+  useCameraDevice,
+  useCameraPermission,
+  useCodeScanner,
+} from 'react-native-vision-camera';
 import Icon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Typography } from '../Typography/Typography';
@@ -25,78 +30,78 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   isVisible,
 }) => {
   const { theme } = useTheme();
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [isScanning, setIsScanning] = useState(true);
-  const cameraRef = useRef<RNCamera>(null);
+  const { hasPermission, requestPermission } = useCameraPermission();
+  const device = useCameraDevice('back');
 
-  React.useEffect(() => {
-    if (isVisible) {
-      requestCameraPermission();
+  // Request camera permission on mount
+  useEffect(() => {
+    if (isVisible && !hasPermission) {
+      requestPermission().then(granted => {
+        if (!granted) {
+          Alert.alert(
+            'Camera Permission Required',
+            'Please grant camera access in settings to scan barcodes.',
+            [
+              { text: 'Cancel', style: 'cancel', onPress: onClose },
+              {
+                text: 'Open Settings',
+                onPress: async (): Promise<void> => {
+                  await Linking.openSettings();
+                },
+              },
+            ]
+          );
+        }
+      });
     }
-  }, [isVisible]);
+  }, [isVisible, hasPermission, requestPermission, onClose]);
 
-  const requestCameraPermission = async (): Promise<void> => {
-    if (Platform.OS === 'android') {
-      try {
-        const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
-          title: 'Camera Permission',
-          message: 'FreshNFix needs camera access to scan barcodes.',
-          buttonNeutral: 'Ask Me Later',
-          buttonNegative: 'Cancel',
-          buttonPositive: 'OK',
-        });
-        setHasPermission(granted === PermissionsAndroid.RESULTS.GRANTED);
-      } catch (err) {
-        console.warn('Permission request failed:', err);
-        setHasPermission(false);
+  // Configure barcode scanner
+  const codeScanner = useCodeScanner({
+    codeTypes: ['qr', 'ean-13', 'ean-8', 'code-128', 'code-39', 'upc-a', 'upc-e'],
+    onCodeScanned: (codes): void => {
+      if (isScanning && codes.length > 0) {
+        const scannedCode = codes[0];
+        console.log('Barcode scanned:', scannedCode?.value);
+
+        // Prevent multiple rapid scans
+        setIsScanning(false);
+
+        // Call the handler
+        onBarcodeScanned(scannedCode?.value || '');
+
+        // Re-enable scanning after delay
+        setTimeout(() => setIsScanning(true), 2000);
       }
-    } else {
-      // iOS permissions are handled in Info.plist
-      setHasPermission(true);
-    }
-  };
-
-  const handleBarcodeRead = (event: any): void => {
-    if (!isScanning) return;
-
-    const barcode = event.data || event.barcode;
-    if (barcode) {
-      setIsScanning(false);
-      onBarcodeScanned(barcode);
-    }
-  };
-
-  const handleError = (error: any): void => {
-    console.error('Barcode scanner error:', error);
-    Alert.alert('Scanner Error', 'Failed to access camera. Please try again.');
-  };
-
-  const toggleFlash = (): void => {
-    // For now, we'll just show an alert that flash toggle is not implemented
-    // RNCamera's flash mode handling is complex and version-dependent
-    Alert.alert('Flash Toggle', 'Flash functionality will be available in a future update.');
-  };
+    },
+  });
 
   if (!isVisible) return null;
 
-  if (hasPermission === null) {
+  // Handle loading states
+  if (!hasPermission) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Typography variant="body1">Requesting camera permission...</Typography>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Typography variant="body1" style={styles.permissionText}>
+          Requesting camera permission...
+        </Typography>
       </View>
     );
   }
 
-  if (hasPermission === false) {
+  if (device == null) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Typography variant="h2" color="error">
-          Camera Permission Required
+        <Icon name="camera-off" size={48} color={theme.colors.error} />
+        <Typography variant="h3" color="error" style={styles.permissionText}>
+          No Camera Found
         </Typography>
-        <Typography variant="body1" style={styles.permissionText}>
-          Please enable camera access in your device settings to scan barcodes.
+        <Typography variant="body2" color="textSecondary" style={styles.permissionText}>
+          Unable to access camera device
         </Typography>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+        <TouchableOpacity onPress={onClose} style={styles.closeButtonCenter}>
           <Typography variant="button" color="primary">
             Close
           </Typography>
@@ -107,22 +112,11 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
 
   return (
     <View style={styles.container}>
-      <RNCamera
-        ref={cameraRef}
+      <Camera
         style={styles.camera}
-        type={RNCamera.Constants.Type.back}
-        flashMode={RNCamera.Constants.FlashMode.off}
-        captureAudio={false}
-        onBarCodeRead={handleBarcodeRead}
-        onMountError={handleError}
-        barCodeTypes={[
-          RNCamera.Constants.BarCodeType.qr,
-          RNCamera.Constants.BarCodeType.code128,
-          RNCamera.Constants.BarCodeType.code39,
-          RNCamera.Constants.BarCodeType.ean13,
-          RNCamera.Constants.BarCodeType.ean8,
-          RNCamera.Constants.BarCodeType.upc_e,
-        ]}
+        device={device}
+        isActive={isVisible && isScanning}
+        codeScanner={codeScanner}
       >
         {/* Overlay with scanning frame */}
         <View style={styles.overlay}>
@@ -139,12 +133,21 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
           </View>
           <View style={styles.overlayBottom}>
             <Box paddingVertical="md" alignItems="center">
-              <Typography variant="h3" color="white" style={styles.instructionText}>
-                Scan Barcode
-              </Typography>
-              <Typography variant="body2" color="white" style={styles.instructionSubtext}>
-                Position the barcode within the frame
-              </Typography>
+              {!isScanning && (
+                <Typography variant="h3" color="warning" style={styles.processingText}>
+                  Processing...
+                </Typography>
+              )}
+              {isScanning && (
+                <>
+                  <Typography variant="h3" color="white" style={styles.instructionText}>
+                    Scan Barcode
+                  </Typography>
+                  <Typography variant="body2" color="white" style={styles.instructionSubtext}>
+                    Position the barcode within the frame
+                  </Typography>
+                </>
+              )}
             </Box>
           </View>
         </View>
@@ -156,15 +159,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
         >
           <Icon name="x" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-
-        {/* Flash toggle button */}
-        <TouchableOpacity
-          onPress={toggleFlash}
-          style={[styles.flashButton, { backgroundColor: theme.colors.surface }]}
-        >
-          <Icon name="zap" size={20} color={theme.colors.text} />
-        </TouchableOpacity>
-      </RNCamera>
+      </Camera>
     </View>
   );
 };
@@ -238,6 +233,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     opacity: 0.8,
   },
+  processingText: {
+    textAlign: 'center',
+    marginBottom: 8,
+  },
   closeButton: {
     position: 'absolute',
     top: 40,
@@ -252,6 +251,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
+  },
+  closeButtonCenter: {
+    marginTop: 24,
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#007AFF',
   },
   flashButton: {
     position: 'absolute',

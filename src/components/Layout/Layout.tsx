@@ -237,6 +237,7 @@ interface SafeLayoutProps extends LayoutProps {
 
 export const SafeLayout: React.FC<SafeLayoutProps> = ({
   edges = ['top', 'bottom'],
+  children,
   style,
   ...props
 }) => {
@@ -251,8 +252,8 @@ export const SafeLayout: React.FC<SafeLayoutProps> = ({
   );
 
   return (
-    <SafeAreaView style={[safeStyle, style]} edges={edges}>
-      <Layout {...props} />
+    <SafeAreaView style={[safeStyle, style]} edges={edges} {...props}>
+      {children}
     </SafeAreaView>
   );
 };

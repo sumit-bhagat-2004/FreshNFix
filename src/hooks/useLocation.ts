@@ -100,7 +100,7 @@ export const useLocation = (): UseLocationReturn => {
     Geolocation.getCurrentPosition(
       position => {
         const { latitude, longitude } = position.coords;
-        console.log('📍 Location fetched:', { latitude, longitude });
+        console.log('📍 Location fetched successfully:', { latitude, longitude });
         const currentLocation: SearchLocation = {
           latitude,
           longitude,
@@ -114,15 +114,41 @@ export const useLocation = (): UseLocationReturn => {
         });
       },
       error => {
-        console.error('❌ Geolocation Error:', error.code, error.message);
+        console.warn('⚠️ Geolocation Error:', error.code, error.message);
+        
+        // Provide more helpful error messages
+        let errorMessage = 'Could not get location.';
+        if (error.code === 3) {
+          errorMessage = 'Location request timed out. Using default location.';
+          console.log('📍 Using fallback location (timeout)');
+        } else if (error.code === 2) {
+          errorMessage = 'Location unavailable. Using default location.';
+          console.log('📍 Using fallback location (unavailable)');
+        } else if (error.code === 1) {
+          errorMessage = 'Location permission denied.';
+        }
+
+        // Set a default location as fallback (you can customize this)
+        // This prevents the app from breaking when location is unavailable
+        const fallbackLocation: SearchLocation = {
+          latitude: 28.6139, // Delhi coordinates as fallback
+          longitude: 77.2090,
+          radius: 10,
+        };
+
         setLocationState({
-          location: null,
+          location: fallbackLocation,
           loading: false,
-          error: error.message || 'Could not get location.',
-          permissionGranted: true, // Permission was granted, but fetch failed
+          error: errorMessage,
+          permissionGranted: true,
         });
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+      { 
+        enableHighAccuracy: false, // Changed to false for faster response
+        timeout: 10000, // Reduced from 15000 to 10000ms
+        maximumAge: 60000, // Increased to allow cached location
+        forceRequestLocation: true, // Force location request
+      }
     );
   };
 

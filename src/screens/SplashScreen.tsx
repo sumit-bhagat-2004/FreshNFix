@@ -1,9 +1,9 @@
 /**
- * Animated Splash Screen - Beautiful first impression with app branding
+ * Premium Animated Splash Screen - Elegant branding with sophisticated animations
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, StatusBar, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, StatusBar, Image, Dimensions } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { Images } from '../assets';
 
@@ -11,130 +11,197 @@ interface SplashScreenProps {
   onFinish: () => void;
 }
 
+const { width } = Dimensions.get('window');
+
 const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const { theme } = useTheme();
 
-  // Animation values
-  const logoScale = useRef(new Animated.Value(0.3)).current;
+  // Enhanced animation values
+  const logoScale = useRef(new Animated.Value(0.5)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoRotate = useRef(new Animated.Value(0)).current;
   const titleOpacity = useRef(new Animated.Value(0)).current;
-  const titleTranslateY = useRef(new Animated.Value(30)).current;
-  const backgroundOpacity = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const titleTranslateY = useRef(new Animated.Value(40)).current;
+  const subtitleOpacity = useRef(new Animated.Value(0)).current;
+  const subtitleScale = useRef(new Animated.Value(0.8)).current;
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
+  const glowAnim = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
     StatusBar.setHidden(true);
 
-    // Complex animation sequence
-    const animationSequence = Animated.sequence([
-      // Background fade in
-      Animated.timing(backgroundOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
+    // Shimmer effect - continuous background animation
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
 
-      // Logo scale and fade in
+    // Glow pulse effect - soft breathing effect
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 1,
+          duration: 1500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowAnim, {
+          toValue: 0.3,
+          duration: 1500,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+
+    // Main animation sequence - elegant entrance
+    const animationSequence = Animated.sequence([
+      // Logo entrance with rotation
       Animated.parallel([
         Animated.spring(logoScale, {
           toValue: 1,
-          tension: 50,
-          friction: 7,
+          tension: 40,
+          friction: 8,
           useNativeDriver: true,
         }),
         Animated.timing(logoOpacity, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(logoRotate, {
           toValue: 1,
           duration: 800,
           useNativeDriver: true,
         }),
       ]),
 
-      // Title slide up and fade in
+      // Delay for logo to settle
+      Animated.delay(300),
+
+      // Title entrance
       Animated.parallel([
         Animated.timing(titleOpacity, {
           toValue: 1,
-          duration: 600,
+          duration: 500,
           useNativeDriver: true,
         }),
         Animated.spring(titleTranslateY, {
           toValue: 0,
-          tension: 80,
+          tension: 60,
+          friction: 10,
+          useNativeDriver: true,
+        }),
+      ]),
+
+      // Subtitle entrance
+      Animated.parallel([
+        Animated.timing(subtitleOpacity, {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: true,
+        }),
+        Animated.spring(subtitleScale, {
+          toValue: 1,
+          tension: 50,
           friction: 8,
           useNativeDriver: true,
         }),
       ]),
 
-      // Hold for a moment
-      Animated.delay(800),
+      // Hold for viewing
+      Animated.delay(1000),
     ]);
 
-    // Pulse animation for logo
-    const pulseAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    // Start animations
     animationSequence.start(() => {
       StatusBar.setHidden(false);
       onFinish();
     });
 
-    // Start pulse after logo appears
-    setTimeout(() => {
-      pulseAnimation.start();
-    }, 1100);
-
     return (): void => {
-      pulseAnimation.stop();
+      StatusBar.setHidden(false);
     };
   }, [
-    backgroundOpacity,
     logoScale,
     logoOpacity,
+    logoRotate,
     titleOpacity,
     titleTranslateY,
-    pulseAnim,
+    subtitleOpacity,
+    subtitleScale,
+    shimmerAnim,
+    glowAnim,
     onFinish,
   ]);
 
+  const shimmerTranslate = shimmerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-width, width],
+  });
+
+  const rotation = logoRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
   return (
-    <Animated.View
+    <View
       style={[
         styles.container,
         {
           backgroundColor: theme.colors.primary,
-          opacity: backgroundOpacity,
         },
       ]}
     >
-      <StatusBar backgroundColor="transparent" translucent />
+      <StatusBar backgroundColor={theme.colors.primary} barStyle="light-content" translucent />
+
+      {/* Gradient overlay for depth */}
+      <View style={styles.gradientOverlay} />
+
+      {/* Animated shimmer effect */}
+      <Animated.View
+        style={[
+          styles.shimmer,
+          {
+            transform: [{ translateX: shimmerTranslate }],
+          },
+        ]}
+      />
 
       {/* Main content */}
       <View style={styles.content}>
-        {/* Animated Logo */}
-        <Animated.View
-          style={[
-            {
+        {/* Logo with glow effect */}
+        <View style={styles.logoWrapper}>
+          <Animated.View
+            style={[
+              styles.glowCircle,
+              {
+                opacity: glowAnim,
+                transform: [{ scale: Animated.add(1, Animated.multiply(glowAnim, 0.2)) }],
+              },
+            ]}
+          />
+          <Animated.View
+            style={{
               opacity: logoOpacity,
-              transform: [{ scale: Animated.multiply(logoScale, pulseAnim) }],
-            },
-          ]}
-        >
-          <Image source={Images.logo} style={styles.logoImage} resizeMode="contain" />
-        </Animated.View>
+              transform: [{ scale: logoScale }, { rotate: rotation }],
+            }}
+          >
+            <View style={styles.logoContainer}>
+              <Image source={Images.logo} style={styles.logoImage} resizeMode="contain" />
+            </View>
+          </Animated.View>
+        </View>
 
-        {/* Animated Title */}
+        {/* Title */}
         <Animated.View
           style={[
             styles.titleContainer,
@@ -145,12 +212,25 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           ]}
         >
           <Text style={[styles.title, { color: theme.colors.white }]}>FreshNFix</Text>
+          <View style={styles.titleUnderline} />
+        </Animated.View>
+
+        {/* Subtitle */}
+        <Animated.View
+          style={{
+            opacity: subtitleOpacity,
+            transform: [{ scale: subtitleScale }],
+          }}
+        >
           <Text style={[styles.subtitle, { color: theme.colors.white }]}>
             Fresh Food, Fixed Fast
           </Text>
+          <Text style={[styles.tagline, { color: theme.colors.white }]}>
+            Premium Quality Delivered
+          </Text>
         </Animated.View>
       </View>
-    </Animated.View>
+    </View>
   );
 };
 
@@ -160,31 +240,93 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  gradientOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+  },
+  shimmer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 200,
+    height: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    transform: [{ skewX: '-20deg' }],
+  },
   content: {
     alignItems: 'center',
     zIndex: 2,
   },
-  logoImage: {
+  logoWrapper: {
+    position: 'relative',
+    marginBottom: 40,
+  },
+  glowCircle: {
+    position: 'absolute',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    top: -40,
+    left: -40,
+  },
+  logoContainer: {
     width: 200,
     height: 200,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  logoImage: {
+    width: 120,
+    height: 120,
     tintColor: 'white',
   },
   titleContainer: {
     alignItems: 'center',
+    marginBottom: 16,
   },
   title: {
-    fontSize: 36,
-    fontWeight: 'bold',
+    fontSize: 42,
+    fontWeight: '800',
     textAlign: 'center',
-    marginBottom: 8,
-    letterSpacing: 1,
+    letterSpacing: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  titleUnderline: {
+    width: 60,
+    height: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: 2,
+    marginTop: 8,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 18,
     textAlign: 'center',
-    opacity: 0.9,
+    fontWeight: '500',
+    letterSpacing: 1.5,
+    marginBottom: 8,
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  tagline: {
+    fontSize: 14,
+    textAlign: 'center',
     fontWeight: '300',
-    letterSpacing: 0.5,
+    letterSpacing: 2,
+    opacity: 0.9,
+    textTransform: 'uppercase',
   },
 });
 

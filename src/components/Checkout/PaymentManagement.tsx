@@ -34,16 +34,12 @@ export const PaymentManagement: React.FC = () => {
   const [createOrder, { isLoading: isSavingOrder }] = useCreateOrderMutation();
 
   // --- Payment Handlers ---
-  const handlePaymentSuccess = async (response: {
-    razorpay_payment_id: string;
-    razorpay_order_id: string;
-    razorpay_signature: string;
-  }): Promise<void> => {
-    console.log('Razorpay Success:', response);
-    const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = response;
+  const handlePaymentSuccess = async (result: any): Promise<void> => {
+    const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = result;
 
     if (!cart) {
-      Alert.alert('Error', 'No cart found. Cannot create order.');
+      console.error('Cart is null in handlePaymentSuccess');
+      Alert.alert('Error', 'Cart data is missing. Please try again.');
       return;
     }
 
@@ -55,6 +51,7 @@ export const PaymentManagement: React.FC = () => {
         razorpay_payment_id,
         razorpay_order_id,
         razorpay_signature,
+        userPhone: currentUser?.username || '', // Add phone number explicitly
       }).unwrap(); // .unwrap() will throw an error if the API fails
 
       // Success is now handled by the extraReducer in cartSlice
@@ -101,7 +98,7 @@ export const PaymentManagement: React.FC = () => {
         order_id: orderResponse.orderId, // This is now a real, server-generated ID
         prefill: {
           // email: currentUser.email, // No email field in AuthUser
-          contact: currentUser.username, // Phone number (username)
+          contact: currentUser.phoneNumber?.e164Format || currentUser.username, // Use actual phone number if available
           name: currentUser.name || 'Customer',
         },
         theme: { color: theme.colors.primary },

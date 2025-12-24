@@ -6,7 +6,6 @@ import React from 'react';
 import {
   View,
   FlatList,
-  ActivityIndicator,
   StyleSheet,
   Image,
   TouchableOpacity,
@@ -14,9 +13,10 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useGetRestaurantsQuery } from '../../store/apiSlice'; // Adjust path if needed
 import { Restaurant } from '../../types/product'; // Adjust path if needed
-import { Layout, Card, Row, Column } from '../../components/Layout/Layout'; // Adjust path if needed
+import { Layout, Card, Row, Column, SafeLayout } from '../../components/Layout/Layout'; // Adjust path if needed
 import { Typography } from '../../components/Typography/Typography'; // Adjust path if needed
 import { useTheme } from '../../contexts/ThemeContext'; // Adjust path if needed
+import { FullScreenLoader } from '../../components/Loading/LoadingComponents';
 
 const RestaurantListScreen: React.FC = () => {
   const { theme } = useTheme();
@@ -29,11 +29,7 @@ const RestaurantListScreen: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <Layout style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-      </Layout>
-    );
+    return <FullScreenLoader message="Loading restaurants..." />;
   }
 
   if (isError) {
@@ -69,7 +65,7 @@ const RestaurantListScreen: React.FC = () => {
   );
 
   return (
-    <Layout style={styles.container}>
+    <SafeLayout edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Typography variant="h3">←</Typography>
@@ -83,7 +79,7 @@ const RestaurantListScreen: React.FC = () => {
         keyExtractor={item => item.id}
         contentContainerStyle={styles.listContainer}
       />
-    </Layout>
+    </SafeLayout>
   );
 };
 

@@ -10,6 +10,7 @@ import {
   Alert,
   StyleSheet,
   Animated,
+  View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import PhoneInput from 'react-native-phone-number-input';
@@ -65,63 +66,107 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
         center: {
           marginBottom: 48,
         },
+        iconContainer: {
+          width: 110,
+          height: 110,
+          borderRadius: 55,
+          borderWidth: 2,
+          borderColor: `${theme.colors.primary}25`,
+          backgroundColor: theme.colors.surface,
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginBottom: 28,
+          shadowColor: theme.colors.primary,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.15,
+          shadowRadius: 16,
+          elevation: 8,
+        },
         icon: {
           marginBottom: 24,
         },
         heading: {
           textAlign: 'center',
-          marginBottom: 12,
+          marginBottom: 16,
+          fontSize: 34,
+          fontWeight: '700',
         },
         bodyText: {
           textAlign: 'center',
           lineHeight: 24,
-          maxWidth: 300,
+          maxWidth: 340,
+          fontSize: 15,
         },
         phoneInputCard: {
           padding: 24,
-          borderRadius: 16,
+          borderRadius: 20,
+          borderWidth: 0,
+        },
+        inputLabel: {
+          fontSize: 14,
+          fontWeight: '600',
+          marginBottom: -8,
         },
         phoneContainer: {
           width: '100%',
+          minHeight: 56,
           borderRadius: 12,
+          borderWidth: 1.5,
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.background,
+          paddingHorizontal: 12,
         },
         phoneTextContainer: {
           borderTopRightRadius: 12,
           borderBottomRightRadius: 12,
           paddingVertical: 0,
+          backgroundColor: theme.colors.background,
+          paddingLeft: 0,
         },
         textInput: {
           color: theme.colors.text,
+          fontSize: 16,
+          fontWeight: '500',
+          paddingVertical: 12,
+          paddingHorizontal: 0,
         },
         codeText: {
           color: theme.colors.text,
+          fontSize: 16,
+          fontWeight: '600',
+        },
+        flagButton: {
+          width: 60,
         },
         errorCard: {
-          padding: 12,
-          borderRadius: 8,
+          padding: 14,
+          borderRadius: 12,
         },
         errorText: {
           textAlign: 'center',
+          fontSize: 14,
         },
         statusCard: {
-          padding: 12,
-          borderRadius: 8,
+          padding: 14,
+          borderRadius: 12,
         },
         statusText: {
           textAlign: 'center',
+          fontSize: 14,
         },
         messageCard: {
-          padding: 12,
-          borderRadius: 8,
+          padding: 14,
+          borderRadius: 12,
         },
         messageText: {
           textAlign: 'center',
+          fontSize: 14,
         },
         continueButton: {
           paddingVertical: 18,
           alignItems: 'center',
-          borderRadius: 12,
-          marginTop: 8,
+          borderRadius: 14,
+          marginTop: 12,
         },
       }),
     [theme]
@@ -322,9 +367,20 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
           <Animated.View style={[styles.animatedView, { opacity: fadeAnim }]}>
             <Layout padding="xl" style={styles.layout}>
               <Center style={styles.center}>
-                <Ionicons name="call" size={64} color={theme.colors.primary} style={styles.icon} />
-                <EnhancedTypography variant="h2" weight="bold" style={styles.heading}>
-                  Enter Your Phone Number
+                <View
+                  style={[
+                    styles.iconContainer,
+                    {
+                      borderColor: `${theme.colors.primary}25`,
+                      backgroundColor: theme.colors.surface,
+                      shadowColor: theme.colors.primary,
+                    },
+                  ]}
+                >
+                  <Ionicons name="call-outline" size={52} color={theme.colors.primary} />
+                </View>
+                <EnhancedTypography variant="h1" weight="bold" style={styles.heading}>
+                  Welcome Back
                 </EnhancedTypography>
                 <EnhancedTypography
                   variant="body1"
@@ -332,7 +388,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                   style={styles.bodyText}
                   align="center"
                 >
-                  We'll send you a verification code to sign in securely. No passwords needed!
+                  Enter your phone number to continue. We'll send you a secure verification code.
                 </EnhancedTypography>
               </Center>
 
@@ -344,6 +400,14 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                 ])}
               >
                 <Column gap="lg">
+                  <EnhancedTypography
+                    variant="body2"
+                    color="textSecondary"
+                    align="center"
+                    style={styles.inputLabel}
+                  >
+                    Phone Number
+                  </EnhancedTypography>
                   <PhoneInput
                     ref={phoneInputRef}
                     defaultValue={phoneNumber}
@@ -354,6 +418,10 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                       // Reset validation if input is cleared
                       if (!text || text.length < 6) {
                         setIsValidPhone(false);
+                      }
+                      // Reset OTP sent state when user edits the phone number
+                      if (phoneAuthState.otpSent) {
+                        dispatch({ type: 'auth/resetAuth' });
                       }
                     }}
                     onChangeFormattedText={text => {
@@ -366,7 +434,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                         setIsValidPhone(false);
                       }
                     }}
-                    withShadow
+                    withShadow={false}
                     autoFocus
                     containerStyle={StyleSheet.flatten([
                       styles.phoneContainer,
@@ -378,6 +446,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                     ])}
                     textInputStyle={styles.textInput}
                     codeTextStyle={styles.codeText}
+                    flagButtonStyle={styles.flagButton}
                   />
 
                   {error && (
@@ -405,7 +474,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
                   )}
 
                   <AnimatedButton
-                    title={isLoading ? 'Sending...' : 'Send Verification Code'}
+                    title={isLoading ? 'Sending...' : 'Continue'}
                     onPress={handleContinue}
                     variant="primary"
                     size="large"

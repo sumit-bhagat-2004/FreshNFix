@@ -27,7 +27,6 @@ import { Layout, Column, Row, Card, Center } from '../../components/Layout/Layou
 import { useTheme } from '../../contexts/ThemeContext';
 import { AuthStackParamList } from '../../types/navigation';
 import EnhancedTypography from '../../components/Typography/EnhancedTypography';
-import AnimatedButton from '../../components/Button/AnimatedButton';
 import PageTransition from '../../components/Animation/PageTransition';
 
 // Navigation types for this screen
@@ -212,14 +211,20 @@ const OtpVerificationScreen: React.FC = () => {
           <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
             <Layout padding="xl" style={styles.layout}>
               <Center style={styles.headerCenter}>
-                <Ionicons
-                  name="phone-portrait"
-                  size={64}
-                  color={theme.colors.primary}
-                  style={styles.icon}
-                />
+                <View
+                  style={[
+                    styles.iconContainer,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.primary + '25',
+                      shadowColor: theme.colors.primary,
+                    },
+                  ]}
+                >
+                  <Ionicons name="shield-checkmark-outline" size={52} color={theme.colors.primary} />
+                </View>
                 <EnhancedTypography variant="h2" weight="bold" style={styles.title}>
-                  Verify Your Phone
+                  Verify Your Number
                 </EnhancedTypography>
                 <EnhancedTypography
                   variant="body1"
@@ -227,52 +232,61 @@ const OtpVerificationScreen: React.FC = () => {
                   style={styles.subtitle}
                   align="center"
                 >
-                  We've sent a 6-digit code to
+                  Enter the 6-digit code sent to
                 </EnhancedTypography>
                 <Card
                   onPress={() => navigation.goBack()}
                   style={[styles.phoneDisplay, { backgroundColor: theme.colors.surface }]}
                 >
-                  <Row align="center" gap="xs">
-                    <EnhancedTypography variant="h3" color="primary">
+                  <Row align="center" gap="sm" justify="center">
+                    <EnhancedTypography variant="h4" color="primary" weight="semibold">
                       {formattedPhone}
                     </EnhancedTypography>
-                    <EnhancedTypography variant="caption" color="primary">
-                      Edit
-                    </EnhancedTypography>
+                    <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
                   </Row>
                 </Card>
               </Center>
 
               <Card
                 elevation="medium"
-                style={[styles.otpCard, { backgroundColor: theme.colors.surface }]}
+                style={[
+                  styles.otpCard,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderWidth: 1.5,
+                    borderColor: theme.colors.primary + '12',
+                  },
+                ]}
               >
-                <Column gap="lg">
+                <Column gap="lg" align="center">
                   <EnhancedTypography
                     variant="h4"
                     color="textSecondary"
-                    style={styles.title}
+                    style={styles.otpTitle}
                     align="center"
+                    weight="semibold"
                   >
                     Enter Verification Code
                   </EnhancedTypography>
-                  <OtpInput
-                    numberOfDigits={6}
-                    focusColor={theme.colors.primary}
-                    onTextChange={setOtp}
-                    onFilled={handleConfirmOtp}
-                    disabled={isVerifying || isLoading}
-                    key={otpKey}
-                    theme={{
-                      pinCodeContainerStyle: {
-                        ...styles.pinCodeContainer,
-                        backgroundColor: theme.colors.background,
-                        borderColor: theme.colors.border,
-                      },
-                      pinCodeTextStyle: { ...styles.pinCodeText, color: theme.colors.text },
-                    }}
-                  />
+                  <Center>
+                    <OtpInput
+                      numberOfDigits={6}
+                      focusColor={theme.colors.primary}
+                      onTextChange={setOtp}
+                      onFilled={handleConfirmOtp}
+                      disabled={isVerifying || isLoading}
+                      key={otpKey}
+                      autoFocus
+                      theme={{
+                        pinCodeContainerStyle: {
+                          ...styles.pinCodeContainer,
+                          backgroundColor: theme.colors.background,
+                          borderColor: theme.colors.border,
+                        },
+                        pinCodeTextStyle: { ...styles.pinCodeText, color: theme.colors.text },
+                      }}
+                    />
+                  </Center>
 
                   {(isVerifying || isLoading) && (
                     <Center style={styles.loadingCenter}>
@@ -284,17 +298,25 @@ const OtpVerificationScreen: React.FC = () => {
 
                   <Center style={styles.resendCenter}>
                     {canResend ? (
-                      <AnimatedButton
-                        title="Resend Code"
+                      <TouchableOpacity 
                         onPress={handleResendCode}
-                        variant="text"
-                        size="medium"
                         disabled={isVerifying || isLoading || resendInProgress.current}
-                      />
+                        style={[styles.resendButton, { opacity: (isVerifying || isLoading) ? 0.5 : 1 }]}
+                      >
+                        <Row align="center" gap="xs" justify="center">
+                          <Ionicons name="refresh-outline" size={18} color={theme.colors.primary} />
+                          <EnhancedTypography variant="body2" color="primary" weight="semibold">
+                            Resend Code
+                          </EnhancedTypography>
+                        </Row>
+                      </TouchableOpacity>
                     ) : (
-                      <EnhancedTypography variant="body2" color="textSecondary">
-                        Resend code in {resendTimer}s
-                      </EnhancedTypography>
+                      <Row align="center" gap="xs">
+                        <Ionicons name="time-outline" size={16} color={theme.colors.textSecondary} />
+                        <EnhancedTypography variant="body2" color="textSecondary">
+                          Resend in {resendTimer}s
+                        </EnhancedTypography>
+                      </Row>
                     )}
                   </Center>
                 </Column>
@@ -305,16 +327,19 @@ const OtpVerificationScreen: React.FC = () => {
 
         <Modal visible={showSuccessModal} transparent animationType="fade">
           <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
+            <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
+              <View style={[styles.successIconContainer, { backgroundColor: theme.colors.success + '20' }]}>
+                <Ionicons name="checkmark-circle" size={64} color={theme.colors.success} />
+              </View>
               <EnhancedTypography variant="h3" style={styles.modalTitle}>
                 Success!
               </EnhancedTypography>
-              <EnhancedTypography variant="body1" style={styles.modalMessage}>
+              <EnhancedTypography variant="body1" style={styles.modalMessage} color="textSecondary" align="center">
                 Account confirmed successfully! Please enter the sign-in verification code sent to
                 your phone.
               </EnhancedTypography>
               <TouchableOpacity
-                style={styles.modalButton}
+                style={[styles.modalButton, { backgroundColor: theme.colors.primary }]}
                 onPress={() => {
                   setShowSuccessModal(false);
                   setOtp('');
@@ -338,17 +363,68 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   layout: { flex: 1, justifyContent: 'center' },
-  headerCenter: { marginBottom: 48 },
-  icon: { marginBottom: 24 },
-  title: { textAlign: 'center' },
-  subtitle: { textAlign: 'center', lineHeight: 24, marginBottom: 16 },
-  phoneDisplay: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  otpCard: { padding: 24, borderRadius: 16 },
-  pinCodeContainer: { borderWidth: 2, borderRadius: 12, width: 48, height: 56 },
-  pinCodeText: { fontSize: 20 },
-  loadingCenter: { marginVertical: 8 },
-  resendCenter: { marginTop: 16 },
-  resendButton: { paddingHorizontal: 16, paddingVertical: 8 },
+  headerCenter: { marginBottom: 36 },
+  iconContainer: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 28,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  title: { 
+    textAlign: 'center', 
+    marginBottom: 12,
+    fontSize: 30,
+    fontWeight: '700',
+  },
+  otpTitle: {
+    textAlign: 'center',
+    marginBottom: 8,
+    fontSize: 18,
+  },
+  subtitle: { 
+    textAlign: 'center', 
+    lineHeight: 24, 
+    marginBottom: 12,
+    fontSize: 15,
+  },
+  phoneDisplay: {
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  otpCard: {
+    padding: 16,
+    borderRadius: 24,
+    marginTop: 12,
+  },
+  pinCodeContainer: {
+    borderWidth: 2,
+    borderRadius: 10,
+    width: 44,
+    height: 56,
+    marginHorizontal: 3,
+  },
+  pinCodeText: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  loadingCenter: { marginVertical: 12 },
+  resendCenter: { marginTop: 24 },
+  resendButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
@@ -356,29 +432,52 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   modalContent: {
-    backgroundColor: 'white',
-    padding: 20,
-    borderRadius: 10,
+    width: '85%',
+    maxWidth: 400,
+    padding: 32,
+    borderRadius: 20,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  successIconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 10,
+    marginBottom: 12,
+    textAlign: 'center',
   },
   modalMessage: {
     fontSize: 16,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
+    lineHeight: 24,
   },
   modalButton: {
-    backgroundColor: '#007AFF',
-    padding: 10,
-    borderRadius: 5,
+    width: '100%',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   modalButtonText: {
-    color: 'white',
     fontSize: 16,
+    fontWeight: '600',
   },
 });
 

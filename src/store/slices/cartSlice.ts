@@ -12,10 +12,10 @@ import {
   CartTotals,
   PaymentMethod,
   CheckoutState,
-  Order,
   SavedItem,
 } from '../../types/cart';
 import { Address } from '../../types/user';
+import { Order } from '../../types/order';
 import { apiSlice } from '../apiSlice'; // Import the apiSlice itself
 
 // Initial state remains the same
@@ -292,7 +292,14 @@ const cartSlice = createSlice({
     builder.addMatcher(
       apiSlice.endpoints.getCart.matchFulfilled,
       (state, { payload }: PayloadAction<ShoppingCart>) => {
-        state.currentCart = payload;
+        // Ensure the cart has an ID - generate one if missing
+        const cartWithId = payload.id
+          ? payload
+          : {
+              ...payload,
+              id: `cart_${payload.userId}_${Date.now()}`,
+            };
+        state.currentCart = cartWithId;
         cartSlice.caseReducers.recalculateTotals(state);
         state.isLoading = false;
       }

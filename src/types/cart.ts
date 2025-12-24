@@ -208,7 +208,7 @@ export interface OrderSummary {
 }
 
 // Order type for API responses
-export interface Order {
+export interface ProcessedOrder {
   orderId: string;
   orderNumber: string;
   status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'delivered' | 'cancelled';

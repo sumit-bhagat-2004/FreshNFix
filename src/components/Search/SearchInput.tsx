@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   TextInput,
   StyleSheet,
@@ -26,7 +26,6 @@ import {
 } from '../../store/slices/searchSlice';
 import { useGetSearchSuggestionsQuery } from '../../store/apiSlice';
 import { Typography } from '../Typography/Typography';
-import Voice from '@react-native-voice/voice';
 
 // Define the props for our component
 interface SearchInputProps extends TextInputProps {
@@ -61,28 +60,35 @@ const SearchInput = React.forwardRef<TextInput, SearchInputProps>(
     // Local state for input value and focus
     const [inputValue, setInputValue] = useState(currentQuery);
     const [isFocused, setIsFocused] = useState(false);
-    const [isSpeechRecognitionAvailable, setIsSpeechRecognitionAvailable] = useState<
-      boolean | null
-    >(null);
-
-    // Voice search setup
-    React.useEffect(() => {
-      // --- NEW: Check availability on mount ---
-      if (Voice && typeof Voice.isAvailable === 'function') {
-        Voice.isAvailable()
-          .then((isAvailable: boolean | number) => {
-            console.log('Voice Recognition Available:', isAvailable);
-            setIsSpeechRecognitionAvailable(Boolean(isAvailable));
-          })
-          .catch(error => {
-            console.error('Error checking voice availability:', error);
-            setIsSpeechRecognitionAvailable(false);
-          });
-      } else {
-        console.log('Voice module not available');
-        setIsSpeechRecognitionAvailable(false);
+    
+    // Sync local input value with Redux state (for voice/barcode results)
+    // Only update if the change came from outside (not from typing)
+    useEffect(() => {
+      // Only sync if currentQuery changed and is different from our local state
+      if (currentQuery && currentQuery !== inputValue) {
+        console.log('SearchInput: Syncing inputValue with Redux currentQuery:', currentQuery);
+        setInputValue(currentQuery);
       }
-      // --- End Check ---
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentQuery]); // Intentionally omitting inputValue to avoid infinite loop
+    
+    // Voice search enabled with @appcitor/react-native-voice-to-text
+    // Compatible with React Native 0.81 New Architecture
+    const [isSpeechRecognitionAvailable, setIsSpeechRecognitionAvailable] = useState(false);
+
+    // Check voice recognition availability on mount
+    useEffect(() => {
+      const checkVoiceAvailability = async (): Promise<void> => {
+        try {
+          const VoiceToText = (await import('@appcitor/react-native-voice-to-text')).default;
+          const isAvailable = await VoiceToText.isRecognitionAvailable();
+          setIsSpeechRecognitionAvailable(isAvailable);
+        } catch (error) {
+          console.log('Voice recognition not available:', error);
+          setIsSpeechRecognitionAvailable(false);
+        }
+      };
+      checkVoiceAvailability();
     }, []);
 
     // Fetch suggestions when input has 2+ characters

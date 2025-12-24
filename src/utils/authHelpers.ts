@@ -1,4 +1,4 @@
-import { signIn, signUp, confirmSignUp, confirmSignIn, autoSignIn } from '@aws-amplify/auth';
+import { signIn, signUp, confirmSignUp, confirmSignIn, autoSignIn, fetchAuthSession } from '@aws-amplify/auth';
 
 // Authentication flow steps
 export type AuthStep = 'PHONE_INPUT' | 'VERIFY_PHONE' | 'ENTER_OTP' | 'SIGNED_IN' | 'ERROR';
@@ -352,3 +352,30 @@ export function getErrorMessage(error: any): string {
 
   return error?.message || 'An unexpected error occurred. Please try again.';
 }
+
+/**
+ * Log ID token contents to console for debugging
+ * Shows user attributes including phone_number, email, sub, etc.
+ */
+export const logIdTokenContents = async (): Promise<void> => {
+  try {
+    const session = await fetchAuthSession();
+    const idToken = session.tokens?.idToken;
+
+    if (idToken) {
+      const payload = idToken.payload;
+      console.log('ID Token Contents:', {
+        phone_number: payload.phone_number,
+        phone_number_verified: payload.phone_number_verified,
+        email: payload.email,
+        sub: payload.sub,
+        // Add any custom attributes here
+        ...payload,
+      });
+    } else {
+      console.log('No ID token available');
+    }
+  } catch (error) {
+    console.error('Error fetching ID token:', error);
+  }
+};

@@ -15,6 +15,24 @@ import BarcodeScannerScreen from '../screens/main/BarcodeScannerScreen';
 // Import the CheckoutScreen
 import { CheckoutScreen } from '../screens/main/CheckoutScreen';
 
+// Import the OrderDetailsScreen
+import OrderDetailsScreen from '../screens/main/OrderDetailsScreen';
+
+// --- ADD THIS IMPORT ---
+import OrderTrackingScreen from '../screens/main/OrderTrackingScreen';
+
+// --- ADD THIS IMPORT ---
+import EditProfileScreen from '../screens/main/EditProfileScreen';
+
+// --- ADD THIS IMPORT ---
+import { AddressManagementScreen } from '../screens/main/AddressManagementScreen';
+
+// --- ADD THIS IMPORT ---
+import { PaymentManagementScreen } from '../screens/main/PaymentManagementScreen';
+
+// --- ADD THIS IMPORT ---
+import SecurityScreen from '../screens/main/SecurityScreen';
+
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
@@ -73,6 +91,77 @@ const MainNavigator: React.FC = () => {
         }}
       />
       {/* --- END CHECKOUT SCREEN --- */}
+
+      {/* --- ORDER DETAILS SCREEN --- */}
+      <Stack.Screen
+        name="OrderDetails"
+        component={OrderDetailsScreen}
+        options={{
+          headerShown: true,
+          title: 'Order Details',
+        }}
+      />
+      {/* --- END ORDER DETAILS SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="OrderTracking"
+        component={OrderTrackingScreen}
+        options={{
+          headerShown: true,
+          title: 'Track Order',
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END ORDER TRACKING SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
+        options={{
+          headerShown: true,
+          title: 'Edit Profile',
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END EDIT PROFILE SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="AddressManagement"
+        component={AddressManagementScreen}
+        options={{
+          headerShown: true,
+          title: 'My Addresses',
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END ADDRESS MANAGEMENT SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="PaymentManagement"
+        component={PaymentManagementScreen}
+        options={{
+          headerShown: true,
+          title: 'Payment Methods',
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END PAYMENT MANAGEMENT SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="Security"
+        component={SecurityScreen}
+        options={{
+          headerShown: true,
+          title: 'Security',
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END SECURITY SCREEN --- */}
     </Stack.Navigator>
   );
 };

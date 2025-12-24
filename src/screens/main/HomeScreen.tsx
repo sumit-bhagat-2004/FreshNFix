@@ -1,5 +1,5 @@
 import React, { useState } from 'react'; // NEW: Import useState
-import { FlatList, ActivityIndicator } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Layout, Box, Card, SafeLayout } from '../../components/Layout/Layout';
 import {
   useGetCategoriesQuery,
@@ -10,7 +10,7 @@ import {
 import { useAppSelector, useAppDispatch } from '../../hooks/redux';
 import ProductList from '../../components/Product/ProductList';
 import CategoryList from '../../components/Product/CategoryList';
-import { Spinner } from '../../components/Loading/LoadingComponents';
+import { FullScreenLoader, Spinner, GroceryLoader } from '../../components/Loading/LoadingComponents';
 import { Typography } from '../../components/Typography/Typography';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -109,8 +109,9 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
   // Use navigation hook for proper typing
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  // --- NEW: State for pagination ---
+  // --- NEW: State for pagination and category filter ---
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>('all');
 
   // 1. Get all search state from our new Redux slice
   const { currentQuery, currentFilters, currentSorting, showFilters } =
@@ -148,7 +149,7 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
 
   // 3. Use the original queries for the default home screen
   const {
-    data: products,
+    data: allProducts,
     isLoading: isProductsLoading,
     isError: isProductsError,
   } = useGetProductsQuery(
@@ -168,9 +169,22 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
     skip: currentQuery.length > 0,
   });
 
+  // Filter products based on selected category
+  const products = React.useMemo(() => {
+    if (!allProducts || selectedCategoryId === 'all') {
+      return allProducts || [];
+    }
+    return allProducts.filter(product => product.category?.id === selectedCategoryId);
+  }, [allProducts, selectedCategoryId]);
+
+  // Handle category selection
+  const handleCategorySelect = (categoryId: string | null): void => {
+    setSelectedCategoryId(categoryId);
+  };
+
   // --- Loading/Error for initial load ---
   if (isProductsLoading || isCategoriesLoading) {
-    return <Spinner />;
+    return <FullScreenLoader message="Loading products..." />;
   }
   if (
     (isProductsError || isCategoriesError || !products || !categories) &&
@@ -217,7 +231,7 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
         // Check if we have NO data yet
         return (
           <Box flex={1} justifyContent="center" alignItems="center" paddingTop="xxl">
-            <ActivityIndicator size="large" />
+            <Spinner useGroceryLoader={true} message="Searching..." />
           </Box>
         );
       }
@@ -244,16 +258,35 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
     return (
       <>
         {/* Categories Section */}
-        <Box paddingHorizontal="md" marginVertical="sm">
-          <Typography variant="h2">Categories</Typography>
-          <CategoryList />
-        </Box>
+        <View style={{ marginVertical: 8 }}>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+            <Typography variant="h2" style={{ fontSize: 22, fontWeight: '700' }}>
+              Categories
+            </Typography>
+          </View>
+          <CategoryList
+            onCategorySelect={handleCategorySelect}
+            selectedCategoryId={selectedCategoryId}
+          />
+        </View>
 
-        {/* Products Section */}
-        <Box paddingHorizontal="md" marginVertical="sm">
-          <Typography variant="h2">All Products</Typography>
-          <ProductList products={products || []} />
-        </Box>
+        {/* Products Section - Shows filtered products */}
+        <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
+          <Typography variant="h2" style={{ fontSize: 22, fontWeight: '700', marginBottom: 12 }}>
+            {selectedCategoryId === 'all'
+              ? 'All Products'
+              : categories?.find(c => c.id === selectedCategoryId)?.name || 'Products'}
+          </Typography>
+          {products.length === 0 ? (
+            <Box paddingVertical="xl" alignItems="center">
+              <Typography variant="body1" color="textSecondary">
+                No products found in this category
+              </Typography>
+            </Box>
+          ) : (
+            <ProductList products={products} />
+          )}
+        </View>
       </>
     );
   };
@@ -264,7 +297,7 @@ const HomeScreen: React.FC<HomeScreenProps> = () => {
     if (isSearchFetching && currentPage > 1) {
       return (
         <Box paddingVertical="md" alignItems="center">
-          <ActivityIndicator size="small" />
+          <GroceryLoader size={40} />
         </Box>
       );
     }

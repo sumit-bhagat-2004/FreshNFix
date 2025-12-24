@@ -8,7 +8,122 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { RootState } from './store';
 import { Product, ProductCategory } from '../types/product';
 // 1. Import our new cart types
-import { ShoppingCart, Order } from '../types/cart';
+import { ShoppingCart } from '../types/cart';
+// Import the new Order type for order history
+import { Order, OrderStatusEvent } from '../types/order';
+
+// --- ADD THESE NEW TYPES ---
+// This is the data we will send TO the Lambda
+interface CreateSupportTicketData {
+  userId: string;
+  orderId: string;
+  subject: string;
+  description: string;
+}
+
+// This is the response we expect FROM the Lambda
+interface SupportTicketResponse {
+  message: string;
+  ticket: {
+    ticketId: string;
+    userId: string;
+    orderId: string;
+    subject: string;
+    description: string;
+    status: string;
+    createdAt: number;
+  };
+}
+
+// --- ADD THESE NEW TYPES ---
+// This is the data we expect from our 'getProfile' Lambda
+export interface UserProfile {
+  userId: string;
+  createdAt: number;
+  name: string;
+  email: string;
+  addresses: any[];
+  paymentMethods: (PaymentMethodData & { id: string })[]; // Add this from Step 61/64
+  notificationPreferences: NotificationPreferences; // <-- ADD THIS
+  profileImageUrl: string; // <-- ADD THIS
+  language: string; // <-- ADD THIS
+  accessibilityPreferences: AccessibilityPreferences; // <-- ADD THIS
+  referralCode: string; // <-- ADD THIS
+  referredBy: string | null; // <-- ADD THIS
+}
+
+// --- ADD THIS NEW TYPE ---
+// This is the data we will send TO the updateProfile Lambda
+// It contains only the fields we are allowed to change.
+export interface UpdateProfileData {
+  name?: string;
+  email?: string;
+  addresses?: any[]; // We can make a specific Address type later
+  profileImageUrl?: string; // <-- ADD THIS
+  language?: string; // <-- ADD THIS
+  accessibilityPreferences?: AccessibilityPreferences; // <-- ADD THIS
+  notificationPreferences?: NotificationPreferences; // <-- ADD THIS
+}
+
+// --- ADD THESE NEW TYPES ---
+// This is the (mock) data we will send TO the Lambda
+// In a real app, this would be a token, not card details.
+export interface PaymentMethodData {
+  type: 'card';
+  last4: string;
+  brand: string;
+  expiry: string;
+}
+
+// This is the data we will send TO the mutation hook
+export interface AddPaymentMethodData {
+  userId: string;
+  paymentMethod: PaymentMethodData;
+}
+
+// --- NEW TYPE FOR NOTIFICATION SETTINGS ---
+export interface NotificationPreferences {
+  promotionalEmails: boolean;
+  orderUpdates: boolean;
+}
+
+// --- NEW TYPE FOR ACCESSIBILITY SETTINGS ---
+export interface AccessibilityPreferences {
+  reduceMotion: boolean;
+}
+
+// --- ADD THESE NEW TYPES ---
+// This is the data we will send TO the Lambda
+export interface DeleteAccountData {
+  userId: string;
+}
+
+// This is the response we expect FROM the Lambda
+export interface DeleteAccountResponse {
+  message: string;
+}
+
+// --- ADD THIS NEW TYPE ---
+export interface OrderStatusResponse {
+  orderId: string;
+  orderStatus: string;
+  statusHistory: OrderStatusEvent[];
+  address: any; // Replace 'any' with your Address type
+  driverLocation: {
+    latitude: number;
+    longitude: number;
+  };
+  assignedDriver: {
+    id: string;
+    name: string;
+    phone: string;
+    rating: number;
+    vehicle: {
+      type: string;
+      licensePlate: string;
+    };
+  };
+}
 
 // Base query configuration (no change)
 const baseQuery = fetchBaseQuery({
@@ -27,8 +142,21 @@ const baseQuery = fetchBaseQuery({
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
-  // MODIFIED: Added "Search" tag
-  tagTypes: ['Product', 'Category', 'Store', 'User', 'Search', 'Cart', 'Orders'], // 2. Add 'Cart' and 'Orders'
+  // MODIFIED: Added "Search" tag and "Order" tag
+  tagTypes: [
+    'Product',
+    'Category',
+    'Store',
+    'User',
+    'Search',
+    'Cart',
+    'Order',
+    'OrderStatus',
+    'SupportTicket',
+    'Profile',
+    'PaymentMethod', // <-- ADD THIS
+    'Account', // <-- ADD THIS
+  ], // 2. Add 'Cart' and 'Order'
   endpoints: builder => ({
     // --- EXISTING AUTH ENDPOINTS (No Change) ---
     getUserProfile: builder.query({
@@ -118,7 +246,77 @@ export const apiSlice = createApi({
         url: `users/${userId}/favorites/${productId}`,
         method: 'POST',
       }),
-      invalidatesTags: ['Product'],
+      // Optimistic update for instant UI feedback across ALL caches
+      async onQueryStarted({ userId: _userId, productId }, { dispatch, queryFulfilled, getState }) {
+        console.log('🔄 [toggleProductFavorite] Starting optimistic update for:', productId);
+        
+        const patches: Array<{ undo: () => void }> = [];
+
+        // Helper function to toggle isFavorite on a product
+        const toggleProduct = (product: any): void => {
+          if (product && product.id === productId) {
+            const oldValue = product.isFavorite;
+            product.isFavorite = !product.isFavorite;
+            console.log(`✅ Updated ${productId}: ${oldValue} -> ${product.isFavorite}`);
+          }
+        };
+
+        // 1. Update getProducts cache
+        const state = getState() as any;
+        const queries = state.api.queries;
+        
+        Object.keys(queries).forEach(key => {
+          if (key.startsWith('getProducts(')) {
+            const queryKey = JSON.parse(key.substring('getProducts('.length, key.length - 1));
+            const patch = dispatch(
+              apiSlice.util.updateQueryData('getProducts', queryKey, draft => {
+                const product = draft.find(p => p.id === productId);
+                toggleProduct(product);
+              })
+            );
+            patches.push(patch);
+          }
+        });
+
+        // 2. Update advancedSearch cache
+        Object.keys(queries).forEach(key => {
+          if (key.startsWith('advancedSearch(')) {
+            const queryKey = JSON.parse(key.substring('advancedSearch('.length, key.length - 1));
+            const patch = dispatch(
+              apiSlice.util.updateQueryData('advancedSearch', queryKey, draft => {
+                // advancedSearch returns { results, totalCount, hasMore }
+                if (draft && draft.results) {
+                  draft.results.forEach((result: any) => {
+                    if (result.type === 'product' && result.product) {
+                      toggleProduct(result.product);
+                    }
+                  });
+                }
+              })
+            );
+            patches.push(patch);
+          }
+        });
+
+        // 3. Update getProductDetails cache (if viewing product details)
+        const productDetailsPatch = dispatch(
+          apiSlice.util.updateQueryData('getProductDetails', productId, draft => {
+            toggleProduct(draft);
+          })
+        );
+        patches.push(productDetailsPatch);
+
+        try {
+          await queryFulfilled;
+          console.log('✅ [toggleProductFavorite] API call successful for:', productId);
+        } catch (error) {
+          console.log('❌ [toggleProductFavorite] API call failed, reverting for:', productId);
+          // Revert ALL optimistic updates on error
+          patches.forEach(patch => patch.undo());
+        }
+      },
+      // Don't invalidate immediately - let the optimistic update stay
+      // invalidatesTags: ['Product'],
     }),
     getUserFavorites: builder.query({
       query: userId => `users/${userId}/favorites`,
@@ -369,9 +567,10 @@ export const apiSlice = createApi({
         razorpay_payment_id: string;
         razorpay_order_id: string;
         razorpay_signature: string;
+        userPhone: string; // Add phone number
       }
     >({
-      query: ({ cart, razorpay_payment_id, razorpay_order_id, razorpay_signature }) => ({
+      query: ({ cart, razorpay_payment_id, razorpay_order_id, razorpay_signature, userPhone }) => ({
         url: 'order',
         method: 'POST',
         body: {
@@ -379,9 +578,115 @@ export const apiSlice = createApi({
           razorpay_payment_id,
           razorpay_order_id,
           razorpay_signature,
+          userPhone,
         },
       }),
-      invalidatesTags: ['Cart', 'Orders'],
+      invalidatesTags: ['Cart', { type: 'Order', id: 'LIST' }], // MODIFIED: Also invalidate 'Order' list to refresh order history
+    }),
+
+    /**
+     * Get Orders Endpoint
+     * Corresponds to our `getOrders` Lambda for order history
+     */
+    getOrders: builder.query<Order[], string>({
+      query: userId => ({
+        url: 'orders',
+        method: 'GET',
+        params: { userId },
+      }),
+      providesTags: (result, _error, _userId) =>
+        result
+          ? [
+              ...result.map(({ orderId }) => ({ type: 'Order' as const, id: orderId })),
+              { type: 'Order', id: 'LIST' },
+            ]
+          : [{ type: 'Order', id: 'LIST' }],
+    }),
+
+    // --- NEW ENDPOINT FOR REAL-TIME TRACKING ---
+    getOrderStatus: builder.query<OrderStatusResponse, { userId: string; orderId: string }>({
+      query: ({ userId, orderId }) => ({
+        url: '/order-status', // This is the new endpoint we made in Step 12
+        params: { userId, orderId },
+      }),
+      // This provides a specific tag for this order's status
+      providesTags: (result, error, { orderId }) => [{ type: 'OrderStatus', id: orderId }],
+    }),
+
+    // --- NEW QUERY FOR USER PROFILE ---
+    getProfile: builder.query<UserProfile, string>({
+      query: userId => ({
+        url: '/profile', // This is the new endpoint we made in Step 43
+        params: { userId },
+      }),
+      // This provides a tag for the user's profile
+      providesTags: (result, error, userId) => [{ type: 'Profile', id: userId }],
+    }),
+
+    // --- NEW MUTATION FOR UPDATING A USER'S PROFILE ---
+    updateProfile: builder.mutation<UserProfile, { userId: string; profile: UpdateProfileData }>({
+      query: body => ({
+        url: '/profile', // This is the POST endpoint we made in Step 49
+        method: 'POST',
+        body: body, // Sends { userId, profile: { ...updates } }
+      }),
+      // This is the most important part!
+      // When this succeeds, it tells RTK Query to refetch the profile.
+      invalidatesTags: (result, error, arg) => [{ type: 'Profile', id: arg.userId }],
+    }),
+
+    // --- NEW MUTATION FOR ADDING A PAYMENT METHOD ---
+    addPaymentMethod: builder.mutation<
+      UserProfile, // The Lambda returns the updated attributes
+      AddPaymentMethodData
+    >({
+      query: body => ({
+        url: '/add-payment-method', // This is the new endpoint we made in Step 60
+        method: 'POST',
+        body: body, // Sends { userId, paymentMethod: { ... } }
+      }),
+      // When this succeeds, it invalidates the 'Profile' tag.
+      // This will cause useGetProfileQuery to refetch the user's
+      // profile, which now includes the new payment method.
+      invalidatesTags: (result, error, arg) => [{ type: 'Profile', id: arg.userId }],
+    }),
+
+    // --- NEW MUTATION FOR DELETING A USER'S ACCOUNT ---
+    deleteAccount: builder.mutation<DeleteAccountResponse, DeleteAccountData>({
+      query: body => ({
+        url: '/delete-account', // This is the new endpoint we made in Step 70
+        method: 'POST',
+        body: body, // Sends { userId }
+      }),
+      // Note: We don't need to invalidate tags here,
+      // because the user will be logged out immediately.
+    }),
+
+    // --- NEW MUTATION FOR CANCELLING AN ORDER ---
+    cancelOrder: builder.mutation<{ message: string }, { userId: string; orderId: string }>({
+      query: body => ({
+        url: '/cancel-order', // This is the new endpoint we made in Step 29
+        method: 'POST',
+        body: body, // Sends { userId, orderId } in the body
+      }),
+      // This is the most important part!
+      // When this succeeds, it tells RTK Query to refetch this data:
+      invalidatesTags: (result, error, arg) => [
+        { type: 'Order', id: 'LIST' }, // Refreshes the main order list
+        { type: 'Order', id: arg.orderId }, // Refreshes this specific order
+        { type: 'OrderStatus', id: arg.orderId }, // Refreshes the tracking screen
+      ],
+    }),
+
+    // --- NEW MUTATION FOR CREATING A SUPPORT TICKET ---
+    createSupportTicket: builder.mutation<SupportTicketResponse, CreateSupportTicketData>({
+      query: body => ({
+        url: '/create-support-ticket', // This is the new endpoint we made in Step 38
+        method: 'POST',
+        body: body, // Sends { userId, orderId, subject, description }
+      }),
+      // We can add invalidation later if we build a "list tickets" screen
+      // For now, it just performs the action.
     }),
   }),
 });
@@ -422,6 +727,14 @@ export const {
   useUpdateCartMutation,
   useCreateRazorpayOrderMutation, // Add this
   useCreateOrderMutation, // This one was already here
+  useGetOrdersQuery, // Add the new orders query hook
+  useGetOrderStatusQuery, // <-- ADD THIS
+  useCancelOrderMutation, // <-- ADD THIS
+  useCreateSupportTicketMutation, // <-- ADD THIS
+  useGetProfileQuery, // <-- ADD THIS
+  useUpdateProfileMutation, // <-- ADD THIS
+  useAddPaymentMethodMutation, // <-- ADD THIS
+  useDeleteAccountMutation, // <-- ADD THIS
 } = apiSlice;
 
 // Export the reducer

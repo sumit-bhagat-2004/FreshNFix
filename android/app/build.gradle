@@ -88,8 +88,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
-        // Specify the flavor dimension for react-native-camera
-        missingDimensionStrategy 'react-native-camera', 'general'
+        // Removed: react-native-camera is no longer used
+        // Replaced with react-native-vision-camera
     }
     
     // Handle packaging conflicts between AndroidX and Support libraries
@@ -148,6 +148,9 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // Google Play Services - Location (required for react-native-geolocation-service)
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
 }
 
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

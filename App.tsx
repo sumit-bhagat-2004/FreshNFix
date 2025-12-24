@@ -25,6 +25,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAppDispatch } from './src/hooks/redux';
 import { setSearchLocation } from './src/store/slices/searchSlice';
 
+// --- 2. IMPORT THE NOTIFICATION SERVICE ---
+import { notificationService } from './src/services/NotificationService';
+
+// --- ADD THIS IMPORT ---
+import { paymentService } from './src/services/PaymentService';
+
 // Test configuration with correct User Pool ID
 const amplifyConfig = {
   aws_project_region: 'ap-south-1',
@@ -68,14 +74,17 @@ const AppWithLocation: React.FC = () => {
       error,
     });
     if (location) {
-      console.log('Dispatching location to Redux:', location);
+      console.log('📍 Dispatching location to Redux:', location);
       dispatch(setSearchLocation(location));
     }
-    // Handle permission errors if needed (e.g., show a message)
-    if (permissionGranted === false || error) {
-      console.warn('Location permission denied or error fetching location:', error);
-      // Optionally dispatch undefined to clear location in store
-      dispatch(setSearchLocation(undefined));
+    // Handle permission errors gracefully - still allow app to function
+    if (error) {
+      console.warn('⚠️ Location error (non-blocking):', error);
+      // Even with error, we may have a fallback location
+      if (location) {
+        console.log('📍 Using fallback location despite error');
+        dispatch(setSearchLocation(location));
+      }
     }
   }, [location, permissionGranted, error, dispatch]);
 
@@ -91,6 +100,16 @@ const AppWithLocation: React.FC = () => {
 const App: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
+
+  // --- 3. ADD useEffect HOOK TO CONFIGURE NOTIFICATIONS ---
+  useEffect(() => {
+    // Configure push notifications on app load
+    notificationService.configure();
+
+    // --- ADD THIS LINE ---
+    // Initialize the payment service (for device fingerprinting, etc.)
+    paymentService.initialize();
+  }, []); // The empty array ensures this only runs once
 
   const handleSplashFinish = async (): Promise<void> => {
     setShowSplash(false);

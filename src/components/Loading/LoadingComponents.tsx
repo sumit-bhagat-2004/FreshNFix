@@ -1,6 +1,6 @@
 /**
  * Loading Components
- * Provides consistent loading indicators across the app
+ * Provides elegant loading indicators across the app
  * Integrated with theme system and typography
  */
 
@@ -11,19 +11,172 @@ import { Typography, BodyText, Caption } from '../Typography/Typography';
 import { Column, Center, Card } from '../Layout/Layout';
 import { LoadingConfig } from '../../types/errorBoundary';
 import { Theme } from '../../types/theme';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 /**
- * Basic Spinner Component
- * Simple animated loading indicator
+ * Grocery Loader Component
+ * Elegant square loader with animated grocery cart icon
+ */
+interface GroceryLoaderProps {
+  size?: number;
+  message?: string;
+  centered?: boolean;
+}
+
+export const GroceryLoader: React.FC<GroceryLoaderProps> = ({
+  size = 80,
+  message,
+  centered = false,
+}) => {
+  const { theme } = useTheme();
+  const spinValue = React.useRef(new Animated.Value(0)).current;
+  const scaleValue = React.useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    // Rotation animation
+    const spin = Animated.loop(
+      Animated.timing(spinValue, {
+        toValue: 1,
+        duration: 2000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    // Pulse animation
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scaleValue, {
+          toValue: 1.1,
+          duration: 800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleValue, {
+          toValue: 1,
+          duration: 800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    spin.start();
+    pulse.start();
+
+    return (): void => {
+      spin.stop();
+      pulse.stop();
+    };
+  }, [spinValue, scaleValue]);
+
+  const spin = spinValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  const containerStyle = centered
+    ? [styles.groceryLoaderContainer, styles.centeredLoader]
+    : styles.groceryLoaderContainer;
+
+  return (
+    <Column gap="md" align="center" style={containerStyle}>
+      <Animated.View
+        style={[
+          styles.loaderBox,
+          {
+            width: size,
+            height: size,
+            borderRadius: theme.borderRadius.lg,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.primary,
+            ...theme.shadows.medium,
+            transform: [{ scale: scaleValue }],
+          },
+        ]}
+      >
+        <Animated.View
+          style={{
+            transform: [{ rotate: spin }],
+          }}
+        >
+          <Icon name="cart-outline" size={size * 0.5} color={theme.colors.primary} />
+        </Animated.View>
+        
+        {/* Animated dots */}
+        <View style={styles.dotsContainer}>
+          {[0, 1, 2].map(i => (
+            <Animated.View
+              key={i}
+              style={[
+                styles.dot,
+                {
+                  backgroundColor: theme.colors.primary,
+                  opacity: spinValue.interpolate({
+                    inputRange: [0, 0.33, 0.66, 1],
+                    outputRange:
+                      i === 0
+                        ? [1, 0.3, 0.3, 1]
+                        : i === 1
+                          ? [0.3, 1, 0.3, 0.3]
+                          : [0.3, 0.3, 1, 0.3],
+                  }),
+                },
+              ]}
+            />
+          ))}
+        </View>
+      </Animated.View>
+      
+      {message && (
+        <BodyText style={styles.loaderMessage} color="textSecondary">
+          {message}
+        </BodyText>
+      )}
+    </Column>
+  );
+};
+
+/**
+ * Full Screen Loader Component
+ * Displays the grocery loader centered on the entire screen
+ */
+interface FullScreenLoaderProps {
+  message?: string;
+  size?: number;
+}
+
+export const FullScreenLoader: React.FC<FullScreenLoaderProps> = ({ message, size = 80 }) => {
+  const { theme } = useTheme();
+
+  return (
+    <View style={[styles.fullScreenLoader, { backgroundColor: theme.colors.background }]}>
+      <GroceryLoader size={size} {...(message && { message })} centered={true} />
+    </View>
+  );
+};
+
+/**
+ * Basic Spinner Component - Updated to use Grocery Loader by default
  */
 interface SpinnerProps {
   size?: 'small' | 'large';
   color?: keyof Theme['colors'];
   message?: string;
+  useGroceryLoader?: boolean;
 }
 
-export const Spinner: React.FC<SpinnerProps> = ({ size = 'large', color = 'primary', message }) => {
+export const Spinner: React.FC<SpinnerProps> = ({
+  size = 'large',
+  color = 'primary',
+  message,
+  useGroceryLoader = true,
+}) => {
   const { theme } = useTheme();
+
+  if (useGroceryLoader && size === 'large') {
+    return <GroceryLoader size={80} {...(message && { message })} />;
+  }
 
   return (
     <Column gap="md" align="center">
@@ -284,6 +437,38 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 };
 
 const styles = StyleSheet.create({
+  groceryLoaderContainer: {
+    padding: 16,
+  },
+  centeredLoader: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullScreenLoader: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loaderBox: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+  },
+  dotsContainer: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 8,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  loaderMessage: {
+    textAlign: 'center',
+    marginTop: 8,
+  },
   spinnerMessage: {
     textAlign: 'center',
   },

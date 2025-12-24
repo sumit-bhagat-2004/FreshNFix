@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ScrollView,
   View,
-  ActivityIndicator,
   Image,
   StyleSheet,
   TouchableOpacity,
@@ -12,10 +11,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import ImageViewer from 'react-native-image-zoom-viewer';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useGetProductDetailsQuery } from '../../store/apiSlice';
-import { Layout, Row, Column, Box } from '../../components/Layout/Layout';
+import { Layout, Row, Column, Box, SafeLayout } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Typography } from '../../components/Typography/Typography';
 import AnimatedButton from '../../components/Button/AnimatedButton';
+import { FullScreenLoader } from '../../components/Loading/LoadingComponents';
 
 // 1. Import all our new Redux tools
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
@@ -50,11 +50,7 @@ const ProductDetailsScreen: React.FC = () => {
   const currentCart = useAppSelector(selectCurrentCart);
 
   if (isLoading) {
-    return (
-      <Layout style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-      </Layout>
-    );
+    return <FullScreenLoader message="Loading product details..." />;
   }
 
   if (isError || !product) {
@@ -152,8 +148,18 @@ const ProductDetailsScreen: React.FC = () => {
     // RTK Query will handle errors and retries.
     updateCart(updatedCartForBackend);
 
-    // F: Navigate to cart
-    navigation.navigate('MainTabs' as never);
+    // Success! No navigation, just stay on the page
+    console.log('Item added to cart successfully');
+  };
+
+  // New function for Buy Now - adds to cart and navigates
+  const handleBuyNow = async (): Promise<void> => {
+    // First add the item to cart
+    await handleAddToCart();
+    
+    // Navigate to Cart tab within MainTabs
+    // @ts-ignore - navigation types need updating
+    navigation.navigate('MainTabs', { screen: 'Cart' });
   };
 
   const renderDietaryBadge = (label: string, isActive: boolean): React.JSX.Element | null => {
@@ -168,7 +174,7 @@ const ProductDetailsScreen: React.FC = () => {
   };
 
   return (
-    <>
+    <SafeLayout edges={['top', 'left', 'right']}>
       {/* Back Button Header */}
       <Box
         flexDirection="row"
@@ -176,7 +182,6 @@ const ProductDetailsScreen: React.FC = () => {
         paddingHorizontal="md"
         paddingVertical="sm"
         backgroundColor="background"
-        paddingTop="xxl" // Account for status bar
       >
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Box paddingVertical="xs" paddingHorizontal="xs">
@@ -188,7 +193,7 @@ const ProductDetailsScreen: React.FC = () => {
         </Box>
       </Box>
 
-      <ScrollView style={styles.container}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
         <TouchableOpacity onPress={() => setIsImageModalVisible(true)}>
           <Image
             source={{ uri: imagesForViewer[0]?.url || 'https://via.placeholder.com/400x250' }}
@@ -197,6 +202,7 @@ const ProductDetailsScreen: React.FC = () => {
         </TouchableOpacity>
 
         <Layout padding="md">
+
           {/* Product Header */}
           <View style={styles.header}>
             <Column gap="xs" style={styles.titleSection}>
@@ -227,10 +233,10 @@ const ProductDetailsScreen: React.FC = () => {
             {product.discountPercentage && product.originalPrice ? (
               <Row align="center" gap="sm">
                 <Typography variant="h5" color="primary">
-                  â‚¹{product.price.toFixed(2)}
+                  ₹{product.price.toFixed(2)}
                 </Typography>
                 <Typography variant="body2" color="textSecondary" style={styles.originalPrice}>
-                  â‚¹{product.originalPrice.toFixed(2)}
+                  ₹{product.originalPrice.toFixed(2)}
                 </Typography>
                 <View style={[styles.discountBadge, { backgroundColor: theme.colors.primary }]}>
                   <Typography variant="caption" color="white">
@@ -240,7 +246,7 @@ const ProductDetailsScreen: React.FC = () => {
               </Row>
             ) : (
               <Typography variant="h5" color="primary">
-                â‚¹{product.price.toFixed(2)}
+                ₹{product.price.toFixed(2)}
               </Typography>
             )}
           </View>
@@ -366,13 +372,25 @@ const ProductDetailsScreen: React.FC = () => {
         </Layout>
       </ScrollView>
 
-      {/* 4. Add the button at the bottom */}
+      {/* 4. Add the buttons at the bottom */}
       <Layout padding="lg" style={styles.bottomContainer}>
-        <AnimatedButton
-          title={`Add to Cart - â‚¹${product.price.toFixed(2)}`}
-          onPress={handleAddToCart}
-          hapticFeedback={true}
-        />
+        <Row gap="md">
+          <Box flex={1}>
+            <AnimatedButton
+              title="Add to Cart"
+              onPress={handleAddToCart}
+              hapticFeedback={true}
+              variant="outline"
+            />
+          </Box>
+          <Box flex={1}>
+            <AnimatedButton
+              title="Buy Now"
+              onPress={handleBuyNow}
+              hapticFeedback={true}
+            />
+          </Box>
+        </Row>
       </Layout>
 
       {/* Image Zoom Modal */}
@@ -391,13 +409,13 @@ const ProductDetailsScreen: React.FC = () => {
               onPress={() => setIsImageModalVisible(false)}
             >
               <Typography color="white" variant="h3">
-                âœ•
+                ✕
               </Typography>
             </TouchableOpacity>
           )}
         />
       </Modal>
-    </>
+    </SafeLayout>
   );
 };
 
@@ -437,7 +455,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollContent: {
+    paddingBottom: 100, // Account for fixed bottom button container
+  },
   center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  centerLoader: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',

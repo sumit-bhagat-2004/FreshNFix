@@ -91,10 +91,13 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
         <Card
           style={StyleSheet.flatten([
             styles.iconContainer,
-            { backgroundColor: theme.colors[slide.backgroundColor] },
+            {
+              backgroundColor: theme.colors[slide.backgroundColor],
+              borderColor: theme.colors[slide.backgroundColor] + '30',
+            },
           ])}
         >
-          <Ionicons name={slide.iconName} size={64} color="white" />
+          <Ionicons name={slide.iconName} size={72} color="white" />
         </Card>
         <Column gap="lg" align="center" style={styles.slideContent}>
           <Heading1 style={styles.slideTitle}>{slide.title}</Heading1>
@@ -111,7 +114,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
       styles.paginationDot,
       {
         backgroundColor: currentSlide === index ? theme.colors.primary : theme.colors.border,
-        width: currentSlide === index ? 28 : 8,
+        width: currentSlide === index ? 32 : 8,
       },
     ]);
   };
@@ -184,20 +187,22 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   skipButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
   },
   iconContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 10,
   },
   slideCenter: {
     flex: 1,
@@ -207,20 +212,22 @@ const styles = StyleSheet.create({
     fontSize: 48,
   },
   slideContent: {
-    marginTop: 48,
+    marginTop: 56,
   },
   slideTitle: {
     textAlign: 'center',
-    maxWidth: 320,
+    maxWidth: 340,
+    fontSize: 32,
+    fontWeight: '700',
   },
   slideDescription: {
     textAlign: 'center',
-    lineHeight: 26,
-    maxWidth: 300,
-    fontSize: 16,
+    lineHeight: 28,
+    maxWidth: 320,
+    fontSize: 17,
   },
   paginationContainer: {
-    marginBottom: 48,
+    marginBottom: 52,
   },
   paginationDot: {
     height: 8,
@@ -234,50 +241,50 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flex: 2,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
   primaryButtonFull: {
     flex: 1,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
   secondaryButton: {
     flex: 1,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
   },
   secondaryButtonWithBorder: {
     flex: 1,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
   },
   primaryButtonFullWidth: {
     flex: 1,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
 });
 

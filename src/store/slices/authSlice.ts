@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { getCurrentUser, fetchAuthSession, signOut } from '@aws-amplify/auth';
+import { getCurrentUser, fetchAuthSession, signOut, fetchUserAttributes } from '@aws-amplify/auth';
 import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
 import { AuthState, AuthUser, PhoneNumber } from '../types';
 import {
@@ -42,17 +42,37 @@ const parsePhoneString = (phoneString: string): PhoneNumber | null => {
   }
 };
 
-const mapCognitoToAuthUser = (cognitoUser: any): AuthUser => {
-  const attributes = cognitoUser.attributes || {};
-  const phoneNumber = attributes.phone_number ? parsePhoneString(attributes.phone_number) : null;
+const mapCognitoToAuthUser = (cognitoUser: any, attributes?: any): AuthUser => {
+  console.log('mapCognitoToAuthUser - cognitoUser:', cognitoUser);
+  console.log('mapCognitoToAuthUser - attributes:', attributes);
+
+  // Convert attributes array to object if needed
+  let attributesObj = attributes;
+  if (Array.isArray(attributes)) {
+    attributesObj = {};
+    attributes.forEach(attr => {
+      attributesObj[attr.Name] = attr.Value;
+    });
+  }
+
+  // attributes can come from fetchUserAttributes() or JWT payload
+  // Both should have phone_number, phone_number_verified, etc.
+  const phoneNumber = attributesObj?.phone_number
+    ? parsePhoneString(attributesObj.phone_number)
+    : null;
+  console.log('mapCognitoToAuthUser - phoneNumber:', phoneNumber);
 
   const user: AuthUser = {
-    id: attributes.sub || cognitoUser.username,
+    id: attributesObj?.sub || cognitoUser.username,
     username: cognitoUser.username,
-    phoneNumberVerified: attributes.phone_number_verified === 'true',
+    phoneNumberVerified:
+      attributesObj?.phone_number_verified === 'true' ||
+      attributesObj?.phone_number_verified === true,
   };
   if (phoneNumber) user.phoneNumber = phoneNumber;
-  if (attributes.name) user.name = attributes.name;
+  if (attributesObj?.name) user.name = attributesObj.name;
+
+  console.log('mapCognitoToAuthUser - final user:', user);
   return user;
 };
 
@@ -109,10 +129,19 @@ export const confirmOtp = createAsyncThunk(
       if (result.flow === 'SIGNED_IN' && result.user && result.tokens) {
         console.log('[ConfirmOtp] ✅ Authentication completed successfully');
 
-        const user = mapCognitoToAuthUser(result.user);
+        // Get user attributes from Cognito
+        let userAttributes = {};
+        try {
+          userAttributes = await fetchUserAttributes();
+          console.log('confirmOtp - userAttributes:', userAttributes);
+        } catch (error) {
+          console.error('confirmOtp - failed to fetch user attributes:', error);
+        }
+
+        const user = mapCognitoToAuthUser(result.user, userAttributes);
         const tokens = {
-          accessToken: result.tokens.accessToken,
-          idToken: result.tokens.idToken,
+          accessToken: result.tokens?.accessToken?.toString() || '',
+          idToken: result.tokens?.idToken?.toString() || '',
         };
 
         return { user, tokens, result };
@@ -142,7 +171,16 @@ export const checkAuthStatus = createAsyncThunk(
       const session = await fetchAuthSession();
       console.log('[CheckAuthStatus] Session tokens available:', !!session.tokens?.accessToken);
 
-      const authUser = mapCognitoToAuthUser(user);
+      // Get user attributes from Cognito
+      let userAttributes = {};
+      try {
+        userAttributes = await fetchUserAttributes();
+        console.log('[CheckAuthStatus] userAttributes:', userAttributes);
+      } catch (error) {
+        console.error('[CheckAuthStatus] failed to fetch user attributes:', error);
+      }
+
+      const authUser = mapCognitoToAuthUser(user, userAttributes);
       const tokens = {
         accessToken: session.tokens?.accessToken?.toString() || '',
         idToken: session.tokens?.idToken?.toString() || '',

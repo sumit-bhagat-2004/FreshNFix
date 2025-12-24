@@ -3,18 +3,21 @@
  * Displays products in grid or list format with all necessary information
  */
 
-import React from 'react';
-import { FlatList, View, Dimensions, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useRef } from 'react';
+import { FlatList, View, Dimensions, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import { useNavigation } from '@react-navigation/native';
 import { Product } from '../../types/product';
 import { Typography, Caption } from '../Typography/Typography';
 import { Layout, Column, Row, Card } from '../Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
-import { apiSlice } from '../../store/apiSlice';
-import { useAuthUser } from '../../hooks/redux';
+import { apiSlice, useUpdateCartMutation } from '../../store/apiSlice';
+import { useAuthUser, useAppDispatch, useAppSelector } from '../../hooks/redux';
+import { addItem, selectCurrentCart } from '../../store/slices/cartSlice';
+import { CartItem } from '../../types/cart';
 import type { RootStackParamList } from '../../types/navigation';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 // Use the generated hooks
 const { useToggleProductFavoriteMutation } = apiSlice;
@@ -39,14 +42,10 @@ export const ProductList: React.FC<ProductListProps> = ({
   viewMode = 'grid',
   numColumns = 2,
 }) => {
-  console.log(
-    'ProductList - products isFavorite status:',
-    products.map(p => ({ id: p.id, isFavorite: p.isFavorite }))
-  );
   const renderProduct = ({ item }: { item: Product }): React.JSX.Element =>
-    viewMode === 'grid' ? <ProductGridItem product={item} /> : <ProductListItem product={item} />;
+    viewMode === 'grid' ? <ProductGridItem product={item} key={`${item.id}-${item.isFavorite}`} /> : <ProductListItem product={item} key={`${item.id}-${item.isFavorite}`} />;
 
-  const keyExtractor = (item: Product): string => item.id;
+  const keyExtractor = (item: Product): string => `${item.id}-${item.isFavorite}`;
 
   return (
     <FlatList
@@ -54,7 +53,7 @@ export const ProductList: React.FC<ProductListProps> = ({
       renderItem={renderProduct}
       keyExtractor={keyExtractor}
       numColumns={viewMode === 'grid' ? numColumns : 1}
-      extraData={`${viewMode}-${numColumns}`}
+      extraData={products}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.contentContainer}
       ItemSeparatorComponent={ItemSeparator}
@@ -74,10 +73,13 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
   const { theme } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const currentUser = useAuthUser();
+  const dispatch = useAppDispatch();
+  const currentCart = useAppSelector(selectCurrentCart);
   const [toggleFavorite, { isLoading: isTogglingFavorite }] = useToggleProductFavoriteMutation();
-
-  console.log('ProductGridItem - currentUser:', currentUser);
-  console.log('ProductGridItem - product:', product.id, product.name);
+  const [updateCart] = useUpdateCartMutation();
+  
+  // Animation for Add to Cart button
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const screenWidth = Dimensions.get('window').width;
   const itemWidth = (screenWidth - 32) / 2; // Account for padding and gap
@@ -102,6 +104,57 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
       });
     } else {
       console.log('Cannot toggle favorite - user not authenticated or loading');
+    }
+  };
+
+  const handleAddToCart = async (): Promise<void> => {
+    if (!currentUser || !product.isAvailable || !currentCart) return;
+
+    // Trigger button press animation
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.9,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    const cartItem: CartItem = {
+      id: `${product.id}_${Date.now()}`,
+      productId: product.id,
+      product: product,
+      quantity: 1,
+      selectedAddons: [],
+      specialInstructions: '',
+      basePrice: product.price,
+      variantPrice: 0,
+      addonsPrice: 0,
+      totalItemPrice: product.price,
+      addedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      restaurantId: product.restaurant?.id || '',
+      isAvailable: product.isAvailable,
+    };
+
+    // Add to local cart state (instant UI update)
+    dispatch(addItem(cartItem));
+
+    // Update cart in backend (background sync)
+    const updatedCartForBackend = {
+      ...currentCart,
+      items: [...currentCart.items, cartItem],
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      updateCart(updatedCartForBackend);
+    } catch (error) {
+      console.error('Failed to update cart:', error);
     }
   };
 
@@ -196,6 +249,22 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
               </Typography>
             )}
           </Row>
+
+          {/* Add to Cart Button - Moved here below price */}
+          <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+            <TouchableOpacity
+              style={styles.cartButtonBottom}
+              onPress={handleAddToCart}
+              disabled={!product.isAvailable}
+            >
+              <Row align="center" gap="xs" justify="center">
+                <Icon name="cart-plus" size={16} color="#FFFFFF" />
+                <Typography variant="caption" color="white" style={styles.addToCartText}>
+                  Add
+                </Typography>
+              </Row>
+            </TouchableOpacity>
+          </Animated.View>
         </Column>
       </Layout>
     </Card>
@@ -439,25 +508,44 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     right: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 10,
   },
   favoriteButtonInner: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  favoriteButtonActive: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+  },
+  favoriteTextActive: {
+    color: '#FF0000',
+  },
+  cartButtonBottom: {
+    marginTop: 8,
+    backgroundColor: '#4A9EFF',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  favoriteButtonActive: {
-    backgroundColor: '#ff4444',
-  },
-  favoriteTextActive: {
-    color: '#ffffff',
+  addToCartText: {
+    fontWeight: 'bold',
+    fontSize: 12,
   },
   discountBadge: {
     position: 'absolute',

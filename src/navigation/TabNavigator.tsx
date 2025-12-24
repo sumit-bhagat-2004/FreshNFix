@@ -7,6 +7,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import HomeScreen from '../screens/main/HomeScreen';
 import RestaurantListScreen from '../screens/main/RestaurantListScreen';
 import { CartScreen } from '../screens/main/CartScreen';
+import OrderHistoryScreen from '../screens/main/OrderHistoryScreen'; // Import new screen
+
+// --- ADD THIS IMPORT ---
+import ProfileScreen from '../screens/main/ProfileScreen';
 import { useTheme } from '../contexts/ThemeContext';
 import Icon from 'react-native-vector-icons/Ionicons'; // Using Ionicons for icons
 
@@ -27,6 +31,10 @@ const getTabBarIcon = (
     iconName = focused ? 'restaurant' : 'restaurant-outline';
   } else if (route.name === 'Cart') {
     iconName = focused ? 'basket' : 'basket-outline';
+  } else if (route.name === 'Orders') {
+    iconName = focused ? 'receipt' : 'receipt-outline';
+  } else if (route.name === 'Profile') {
+    iconName = focused ? 'person' : 'person-outline';
   } else {
     iconName = 'help-circle-outline';
   }
@@ -54,6 +62,10 @@ const TabNavigator: React.FC = () => {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Restaurants" component={RestaurantListScreen} />
       <Tab.Screen name="Cart" component={CartScreen} />
+      <Tab.Screen name="Orders" component={OrderHistoryScreen} />
+      
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 };

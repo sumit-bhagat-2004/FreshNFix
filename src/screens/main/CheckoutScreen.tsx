@@ -33,6 +33,10 @@ export const CheckoutScreen: React.FC = () => {
   const checkoutState = useAppSelector(selectCheckoutState);
   const currentStep = checkoutState.currentStep;
 
+  console.log('🛒 CheckoutScreen rendered');
+  console.log('Current step:', currentStep);
+  console.log('Checkout state:', checkoutState);
+
   const handleGoHome = (): void => {
     dispatch(resetCheckout()); // Reset checkout state
     navigation.navigate('MainTabs'); // Go to Home

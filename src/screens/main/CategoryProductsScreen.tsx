@@ -3,14 +3,15 @@
  * Displays a list of products filtered by a specific category.
  */
 import React from 'react';
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { apiSlice } from '../../store/apiSlice'; // Adjust path if needed
 import { ProductList } from '../../components/Product/ProductList'; // Adjust path if needed
-import { Layout } from '../../components/Layout/Layout'; // Adjust path if needed
+import { Layout, SafeLayout } from '../../components/Layout/Layout'; // Adjust path if needed
 import { Typography } from '../../components/Typography/Typography'; // Adjust path if needed
 import { useTheme } from '../../contexts/ThemeContext'; // Adjust path if needed
 import { TouchableOpacity } from 'react-native-gesture-handler';
+import { FullScreenLoader } from '../../components/Loading/LoadingComponents';
 
 // Use the specific hook for fetching products by category
 const { useGetCategoryWithProductsQuery } = apiSlice;
@@ -30,11 +31,7 @@ const CategoryProductsScreen: React.FC = () => {
   console.log('CategoryProductsScreen - Products found:', products.length);
 
   if (isLoading) {
-    return (
-      <Layout style={styles.center}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-      </Layout>
-    );
+    return <FullScreenLoader message={`Loading ${categoryName} products...`} />;
   }
 
   if (isError) {
@@ -51,7 +48,7 @@ const CategoryProductsScreen: React.FC = () => {
   }
 
   return (
-    <Layout style={styles.container}>
+    <SafeLayout edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Typography variant="h3">←</Typography>
@@ -60,7 +57,7 @@ const CategoryProductsScreen: React.FC = () => {
         <View style={styles.spacer} />
       </View>
       <ProductList products={products} loading={isLoading} />
-    </Layout>
+    </SafeLayout>
   );
 };
 
