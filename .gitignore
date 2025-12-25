@@ -119,5 +119,8 @@ ios/build/
 .DS_Store
 Thumbs.db
 
-# Nested corrupted directory
-FreshNFix-Delivery/FreshNFix-Delivery/
+# Delivery App (Separate Repository)
+FreshNFix-Delivery/
+
+# SETUP_FILES (Contains sensitive keystores and credentials)
+SETUP_FILES/
