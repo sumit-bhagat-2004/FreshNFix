@@ -48,6 +48,7 @@
     "react-native-biometrics": "^3.0.1",
     "react-native-communications": "^2.2.1",
     "react-native-device-info": "^14.1.1",
+    "@react-native-community/geolocation": "^3.4.0",
     "react-native-fast-image": "^8.6.3",
     "react-native-fs": "^2.20.0",
     "react-native-geolocation-service": "^5.3.1",

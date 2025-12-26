@@ -11,6 +11,8 @@ import { Product, ProductCategory } from '../types/product';
 import { ShoppingCart } from '../types/cart';
 // Import the new Order type for order history
 import { Order, OrderStatusEvent } from '../types/order';
+// Import Amplify outputs
+import amplifyOutputs from '../../amplify_outputs.json';
 
 // --- ADD THESE NEW TYPES ---
 // This is the data we will send TO the Lambda
@@ -194,9 +196,94 @@ export interface OrderStatusResponse {
   };
 }
 
+// --- NEW TYPES FOR DELIVERY BOY MANAGEMENT ---
+export interface DeliveryBoy {
+  phoneNumber: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  assignedOrders: Array<{
+    orderId: string;
+    userId: string;
+    assignedAt: number;
+  }>;
+}
+
+export interface GetActiveDeliveryBoysResponse {
+  deliveryBoys: DeliveryBoy[];
+  count: number;
+}
+
+export interface AssignOrderData {
+  userId: string;
+  orderId: string;
+  deliveryBoyPhone: string;
+  assignedBy: string;
+}
+
+export interface AssignOrderResponse {
+  message: string;
+  order: Order;
+  deliveryBoy: {
+    id: string;
+    name: string;
+    phone: string;
+  };
+}
+
+export interface UpdateDeliveryBoyStatusData {
+  phoneNumber: string;
+  isActive: boolean;
+}
+
+export interface UpdateDeliveryBoyStatusResponse {
+  message: string;
+  staff: DeliveryBoy;
+}
+
+export interface GetMyOrdersResponse {
+  orders: Order[];
+  count: number;
+}
+
+export interface UpdateStaffDetailsData {
+  phoneNumber: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  userId?: string;
+  updatedBy?: string;
+}
+
+export interface UpdateStaffDetailsResponse {
+  message: string;
+  staff: DeliveryBoy;
+  synced: boolean;
+}
+
+export interface UpdateDeliveryLocationData {
+  orderId: string;
+  userId: string;
+  phoneNumber: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface UpdateDeliveryLocationResponse {
+  message: string;
+  orderId: string;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
+  timestamp: number;
+}
+
 // Base query configuration (no change)
 const baseQuery = fetchBaseQuery({
-  baseUrl: 'https://dix5cxhi5i.execute-api.ap-south-1.amazonaws.com/prod/', // Updated to REST API
+  baseUrl: amplifyOutputs.api?.rest?.['Product-Catalogue']?.endpoint || 'https://dix5cxhi5i.execute-api.ap-south-1.amazonaws.com/prod/', // Use Amplify config or fallback
   prepareHeaders: (headers, { getState }) => {
     // Add auth headers if needed - use idToken for AWS API Gateway Cognito authorizer
     const token = (getState() as RootState).auth.tokens.idToken;
@@ -207,7 +294,7 @@ const baseQuery = fetchBaseQuery({
   },
 });
 
-// API slice for authentication and product endpoints
+  // API slice for authentication and product endpoints
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
@@ -225,6 +312,7 @@ export const apiSlice = createApi({
     'Profile',
     'PaymentMethod', // <-- ADD THIS
     'Account', // <-- ADD THIS
+    'DeliveryBoy', // <-- ADD THIS
   ], // 2. Add 'Cart' and 'Order'
   endpoints: builder => ({
     // --- EXISTING AUTH ENDPOINTS (No Change) ---
@@ -724,12 +812,13 @@ export const apiSlice = createApi({
     /**
      * Get Orders Endpoint
      * Corresponds to our `getOrders` Lambda for order history
+     * Pass userId to filter by user, or null/undefined to get all orders
      */
-    getOrders: builder.query<Order[], string>({
+    getOrders: builder.query<Order[], string | null | undefined>({
       query: userId => ({
         url: 'orders',
         method: 'GET',
-        params: { userId },
+        params: userId ? { userId } : {}, // Only add userId param if provided
       }),
       providesTags: (result, _error, _userId) =>
         result
@@ -826,6 +915,93 @@ export const apiSlice = createApi({
         method: 'POST',
         body: body, // Sends { userId, fcmToken, deviceType, deviceId }
       }),
+    }),
+
+    // --- NEW DELIVERY BOY MANAGEMENT ENDPOINTS ---
+
+    /**
+     * Get Active Delivery Boys
+     * Fetches all delivery personnel with isActive=true
+     */
+    getActiveDeliveryBoys: builder.query<GetActiveDeliveryBoysResponse, void>({
+      query: () => ({
+        url: '/delivery/active',
+        method: 'GET',
+      }),
+      providesTags: ['DeliveryBoy'],
+    }),
+
+    /**
+     * Assign Order to Delivery Boy
+     * Updates order with delivery boy details and changes status to out_for_delivery
+     */
+    assignOrderToDeliveryBoy: builder.mutation<AssignOrderResponse, AssignOrderData>({
+      query: body => ({
+        url: '/delivery/assign',
+        method: 'POST',
+        body: body,
+      }),
+      invalidatesTags: ['Order', 'DeliveryBoy'],
+    }),
+
+    /**
+     * Update Delivery Boy Active Status
+     * Allows delivery boys to toggle their availability
+     */
+    updateDeliveryBoyStatus: builder.mutation<UpdateDeliveryBoyStatusResponse, UpdateDeliveryBoyStatusData>({
+      query: body => ({
+        url: '/delivery/status',
+        method: 'PUT',
+        body: body,
+      }),
+      invalidatesTags: ['DeliveryBoy'],
+    }),
+
+    /**
+     * Get My Orders (for delivery boy)
+     * Fetches orders assigned to a specific delivery boy
+     */
+    getMyOrders: builder.query<GetMyOrdersResponse, string>({
+      query: phoneNumber => ({
+        url: '/delivery/my-orders',
+        method: 'GET',
+        params: { phoneNumber },
+      }),
+      providesTags: (result, error, phoneNumber) => 
+        result
+          ? [
+              ...result.orders.map(({ orderId }) => ({ type: 'Order' as const, id: orderId })),
+              { type: 'Order', id: `DELIVERY-${phoneNumber}` },
+            ]
+          : [{ type: 'Order', id: `DELIVERY-${phoneNumber}` }],
+    }),
+
+    /**
+     * Update Staff Details
+     * Updates staff member details and syncs with UserProfilesTable
+     */
+    updateStaffDetails: builder.mutation<UpdateStaffDetailsResponse, UpdateStaffDetailsData>({
+      query: body => ({
+        url: '/staff/update-details',
+        method: 'PUT',
+        body: body,
+      }),
+      invalidatesTags: ['DeliveryBoy', 'Profile'],
+    }),
+
+    /**
+     * Update Delivery Location
+     * Updates the delivery boy's current location for real-time tracking
+     */
+    updateDeliveryLocation: builder.mutation<UpdateDeliveryLocationResponse, UpdateDeliveryLocationData>({
+      query: body => ({
+        url: '/delivery/location',
+        method: 'PUT',
+        body: body,
+      }),
+      // Optionally invalidate Order tags to refetch order status
+      invalidatesTags: (result, error, arg) => 
+        result ? [{ type: 'Order', id: arg.orderId }] : [],
     }),
 
     // --- NEW MUTATION FOR CANCELLING AN ORDER ---
@@ -926,6 +1102,12 @@ export const {
   useDeleteAccountMutation, // <-- ADD THIS
   useUploadImageToS3Mutation, // <-- ADD THIS
   useRegisterFCMTokenMutation, // <-- ADD THIS
+  useGetActiveDeliveryBoysQuery, // <-- ADD THIS
+  useAssignOrderToDeliveryBoyMutation, // <-- ADD THIS
+  useUpdateDeliveryBoyStatusMutation, // <-- ADD THIS
+  useGetMyOrdersQuery, // <-- ADD THIS
+  useUpdateStaffDetailsMutation, // <-- ADD THIS
+  useUpdateDeliveryLocationMutation, // <-- ADD THIS for location tracking
 } = apiSlice;
 
 // Export the reducer

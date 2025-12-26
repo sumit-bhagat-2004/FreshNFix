@@ -263,6 +263,24 @@ export interface UpdateStaffDetailsResponse {
   synced: boolean;
 }
 
+export interface UpdateDeliveryLocationData {
+  orderId: string;
+  userId: string;
+  phoneNumber: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface UpdateDeliveryLocationResponse {
+  message: string;
+  orderId: string;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
+  timestamp: number;
+}
+
 // Base query configuration (no change)
 const baseQuery = fetchBaseQuery({
   baseUrl: amplifyOutputs.api?.rest?.['Product-Catalogue']?.endpoint || 'https://dix5cxhi5i.execute-api.ap-south-1.amazonaws.com/prod/', // Use Amplify config or fallback
@@ -971,6 +989,21 @@ export const apiSlice = createApi({
       invalidatesTags: ['DeliveryBoy', 'Profile'],
     }),
 
+    /**
+     * Update Delivery Location
+     * Updates the delivery boy's current location for real-time tracking
+     */
+    updateDeliveryLocation: builder.mutation<UpdateDeliveryLocationResponse, UpdateDeliveryLocationData>({
+      query: body => ({
+        url: '/delivery/location',
+        method: 'PUT',
+        body: body,
+      }),
+      // Optionally invalidate Order tags to refetch order status
+      invalidatesTags: (result, error, arg) => 
+        result ? [{ type: 'Order', id: arg.orderId }] : [],
+    }),
+
     // --- NEW MUTATION FOR CANCELLING AN ORDER ---
     cancelOrder: builder.mutation<{ message: string }, { userId: string; orderId: string }>({
       query: body => ({
@@ -1074,6 +1107,7 @@ export const {
   useUpdateDeliveryBoyStatusMutation, // <-- ADD THIS
   useGetMyOrdersQuery, // <-- ADD THIS
   useUpdateStaffDetailsMutation, // <-- ADD THIS
+  useUpdateDeliveryLocationMutation, // <-- ADD THIS for location tracking
 } = apiSlice;
 
 // Export the reducer
