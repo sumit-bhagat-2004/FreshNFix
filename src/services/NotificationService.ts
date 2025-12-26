@@ -1,7 +1,7 @@
 // @ts-ignore - react-native-push-notification doesn't have proper TypeScript definitions
 import PushNotification from 'react-native-push-notification';
 import messaging from '@react-native-firebase/messaging';
-import { Platform } from 'react-native';
+import { Platform, PermissionsAndroid } from 'react-native';
 
 // @ts-ignore - react-native-push-notification doesn't have proper TypeScript definitions
 const PushNotificationIOS: any = PushNotification;
@@ -10,13 +10,16 @@ class NotificationService {
   private fcmToken: string | null = null;
   private onTokenCallback: ((token: string) => void) | null = null;
 
-  public configure(onTokenReceived?: (token: string) => void): void {
+  public async configure(onTokenReceived?: (token: string) => void): Promise<void> {
     console.log('🔔 NotificationService: configure() called');
     
     if (onTokenReceived) {
       this.onTokenCallback = onTokenReceived;
     }
 
+    // Request Android notification permission first (Android 13+)
+    await this.requestAndroidNotificationPermission();
+    
     // Request FCM permission and get token
     this.requestFCMPermission();
     
@@ -77,11 +80,55 @@ class NotificationService {
         importance: 4, // (optional) default: 4. (High)
         vibrate: true, // (optional) default: true.
       },
-      (created: boolean) => console.log(`🔔 createChannel 'order-updates' returned '${created}'`)
+      (created: boolean) => {
+        console.log(`🔔 createChannel 'order-updates' returned '${created}'`);
+        if (!created) {
+          console.log('⚠️ Channel may already exist or failed to create');
+        }
+      }
     );
+
+    // Request notification permissions for Android 13+
+    if (Platform.OS === 'android') {
+      PushNotification.requestPermissions();
+      console.log('🔔 Requested Android notification permissions');
+    }
 
     // Setup FCM background message handler
     this.setupBackgroundMessageHandler();
+  }
+
+  // Request Android notification permission (Android 13+)
+  private async requestAndroidNotificationPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
+
+    try {
+      if (Platform.Version >= 33) {
+        console.log('🔔 Android 13+ detected, requesting POST_NOTIFICATIONS permission');
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+          {
+            title: 'Notification Permission',
+            message: 'FreshNFix needs permission to send you notifications about your orders',
+            buttonNeutral: 'Ask Me Later',
+            buttonNegative: 'Cancel',
+            buttonPositive: 'OK',
+          }
+        );
+        
+        const isGranted = granted === PermissionsAndroid.RESULTS.GRANTED;
+        console.log(`🔔 POST_NOTIFICATIONS permission: ${isGranted ? 'GRANTED' : 'DENIED'}`);
+        return isGranted;
+      } else {
+        console.log('🔔 Android < 13, notifications enabled by default');
+        return true;
+      }
+    } catch (err) {
+      console.error('🔔 Error requesting notification permission:', err);
+      return false;
+    }
   }
 
   // Request FCM permission and get token
@@ -132,35 +179,67 @@ class NotificationService {
 
   // Setup background message handler for FCM
   private setupBackgroundMessageHandler(): void {
+    console.log('🔔 Setting up notification handlers...');
+    
     // Handle background messages
     messaging().setBackgroundMessageHandler(async remoteMessage => {
-      console.log('🔔 Message handled in the background!', remoteMessage);
+      console.log('🔔 ===== BACKGROUND MESSAGE RECEIVED =====');
+      console.log('🔔 Full message:', JSON.stringify(remoteMessage, null, 2));
+      console.log('🔔 Notification:', remoteMessage.notification);
+      console.log('🔔 Data:', remoteMessage.data);
       
       // You can show a local notification here
       if (remoteMessage.notification) {
+        console.log('🔔 Showing local notification for background message');
         PushNotification.localNotification({
           channelId: 'order-updates',
           title: remoteMessage.notification.title || 'Notification',
           message: remoteMessage.notification.body || '',
+          playSound: true,
+          soundName: 'default',
+          importance: 'high',
+          priority: 'high',
+          vibrate: true,
+          vibration: 300,
           data: remoteMessage.data,
+          userInfo: remoteMessage.data, // iOS
         });
+        console.log('🔔 Local notification sent');
+      } else {
+        console.log('⚠️ No notification payload in background message');
       }
     });
 
     // Handle foreground messages
     messaging().onMessage(async remoteMessage => {
-      console.log('🔔 Message received in foreground!', remoteMessage);
+      console.log('🔔 ===== FOREGROUND MESSAGE RECEIVED =====');
+      console.log('🔔 Full message:', JSON.stringify(remoteMessage, null, 2));
+      console.log('🔔 Notification:', remoteMessage.notification);
+      console.log('🔔 Data:', remoteMessage.data);
       
       // Show notification even when app is in foreground
       if (remoteMessage.notification) {
+        console.log('🔔 Showing local notification for foreground message');
         PushNotification.localNotification({
           channelId: 'order-updates',
           title: remoteMessage.notification.title || 'Notification',
           message: remoteMessage.notification.body || '',
+          playSound: true,
+          soundName: 'default',
+          importance: 'high',
+          priority: 'high',
+          vibrate: true,
+          vibration: 300,
           data: remoteMessage.data,
+          userInfo: remoteMessage.data, // iOS
         });
+        console.log('🔔 Local notification sent');
+      } else {
+        console.log('⚠️ No notification payload in foreground message');
       }
     });
+    
+    console.log('✅ Notification handlers setup complete');
   }
 
   // Get current FCM token

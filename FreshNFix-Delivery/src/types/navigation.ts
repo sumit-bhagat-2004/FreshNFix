@@ -34,6 +34,7 @@ export type RootStackParamList = {
   PaymentManagement: undefined;
   Security: undefined;
   OrderTracking: undefined;
+  DeliveryBoyOrders: undefined;
 };
 
 // Main tab navigation

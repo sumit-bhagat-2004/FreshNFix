@@ -32,7 +32,7 @@ export interface AuthUser {
   phoneNumber?: PhoneNumber;
   name?: string;
   phoneNumberVerified: boolean;
-  role?: 'admin' | 'inventory_manager' | 'delivery_boy' | 'customer';
+  role?: 'admin' | 'inventory_manager' | 'delivery' | 'customer';
   isActive?: boolean;
 }
 

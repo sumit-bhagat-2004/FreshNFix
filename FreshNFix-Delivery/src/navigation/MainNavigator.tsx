@@ -39,6 +39,9 @@ import HelpSupportScreen from '../screens/main/HelpSupportScreen';
 // --- ADD THIS IMPORT ---
 import SupportTicketsScreen from '../screens/main/SupportTicketsScreen';
 
+// --- ADD THIS IMPORT ---
+import DeliveryBoyOrdersScreen from '../screens/main/DeliveryBoyOrdersScreen';
+
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
@@ -190,6 +193,18 @@ const MainNavigator: React.FC = () => {
         }}
       />
       {/* --- END SUPPORT TICKETS SCREEN --- */}
+
+      {/* --- DELIVERY BOY ORDERS SCREEN --- */}
+      <Stack.Screen
+        name="DeliveryBoyOrders"
+        component={DeliveryBoyOrdersScreen}
+        options={{
+          headerShown: true,
+          title: 'My Deliveries',
+          presentation: 'card',
+        }}
+      />
+      {/* --- END DELIVERY BOY ORDERS SCREEN --- */}
     </Stack.Navigator>
   );
 };

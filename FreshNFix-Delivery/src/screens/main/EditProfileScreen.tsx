@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Alert, TextInput } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import { useGetProfileQuery, useUpdateProfileMutation } from '../../store/apiSlice';
+import { useGetProfileQuery, useUpdateProfileMutation, useUpdateStaffDetailsMutation } from '../../store/apiSlice';
 import { RootState } from '../../store/store';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Column, Card, Center } from '../../components/Layout/Layout';
@@ -46,14 +46,17 @@ export const EditProfileScreen = () => {
 
   // 1. Get userId from Redux
   const userId = useSelector((state: RootState) => state.auth.user?.id);
+  const userRole = useSelector((state: RootState) => state.auth.user?.role);
+  const userPhone = useSelector((state: RootState) => state.auth.user?.phoneNumber);
 
   // 2. Fetch current profile data
   const { data: profile, isLoading: isLoadingProfile } = useGetProfileQuery(userId!, {
     skip: !userId,
   });
 
-  // 3. Get the update mutation function
+  // 3. Get the update mutation functions
   const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
+  const [updateStaffDetails] = useUpdateStaffDetailsMutation();
 
   // 4. Use local state to manage the form inputs
   const [name, setName] = useState('');
@@ -88,6 +91,30 @@ export const EditProfileScreen = () => {
       }).unwrap();
 
       console.log('Update successful:', result);
+
+      // If user is staff (admin, inventory_manager, delivery), also update Staff table
+      const isStaff = ['admin', 'inventory_manager', 'delivery'].includes(userRole || '');
+      
+      if (isStaff && userPhone) {
+        try {
+          // Extract phone number string from object if needed
+          const phoneString = typeof userPhone === 'string' 
+            ? userPhone 
+            : userPhone.e164Format || userPhone.nationalNumber;
+          
+          await updateStaffDetails({
+            phoneNumber: phoneString,
+            name: name,
+            email: email,
+            updatedBy: userId,
+          }).unwrap();
+          console.log('Staff details synced successfully');
+        } catch (staffError) {
+          console.error('Failed to sync with Staff table:', staffError);
+          // Don't fail the whole operation if staff sync fails
+        }
+      }
+
       // If successful, show an alert and close the modal
       Alert.alert('Success', 'Your profile has been updated.');
       navigation.goBack();

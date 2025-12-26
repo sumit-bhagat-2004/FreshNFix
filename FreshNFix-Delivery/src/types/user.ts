@@ -43,7 +43,7 @@ export interface UserProfile {
   avatar?: string;
 
   // Role for staff management
-  role: 'admin' | 'inventory_manager' | 'delivery_boy' | 'customer';
+  role: 'admin' | 'inventory_manager' | 'delivery' | 'customer';
 
   // Preferences
   dietaryRestrictions: string[];
@@ -74,7 +74,7 @@ export interface Staff {
   name: string;
   phoneNumber: string;
   email?: string;
-  role: 'admin' | 'inventory_manager' | 'delivery_boy';
+  role: 'admin' | 'inventory_manager' | 'delivery';
   isActive: boolean;
   assignedOrders?: string[]; // For delivery boys
   createdAt: string;

@@ -343,4 +343,6 @@ const authSlice = createSlice({
 
 export const { clearError, resetAuth, setInitializationComplete, setAuthStep } = authSlice.actions;
 
+export const selectUserId = (state: any) => state.auth.user?.id;
+
 export default authSlice.reducer;

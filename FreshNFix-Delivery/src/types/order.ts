@@ -6,6 +6,8 @@ import { CartItem } from './cart';
 export type OrderStatus =
   | 'confirmed'
   | 'preparing'
+  | 'delivery_partner_assigned'
+  | 'picked_up_from_inventory'
   | 'out_for_delivery'
   | 'delivered'
   | 'cancelled';
@@ -52,7 +54,17 @@ export interface Order {
   // For admin management
   assignedDeliveryBoyId?: string;
   assignedDeliveryBoyName?: string;
+  assignedDeliveryBoyPhone?: string;
   remarks?: string;
+
+  // For real-time tracking
+  deliveryLocation?: {
+    latitude: number;
+    longitude: number;
+    timestamp: number;
+    speed?: number;
+    heading?: number;
+  };
 
   paymentDetails: {
     razorpay_payment_id: string;
