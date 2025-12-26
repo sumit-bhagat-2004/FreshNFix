@@ -85,6 +85,22 @@ export const OrderTrackingScreen = (): JSX.Element => {
     }
   );
 
+  // Debug logging
+  React.useEffect(() => {
+    if (data) {
+      console.log('📍 OrderTrackingScreen - Order data:', JSON.stringify({
+        orderId: data.orderId,
+        orderStatus: data.orderStatus,
+        hasDriverLocation: !!data.driverLocation,
+        driverLocation: data.driverLocation,
+        hasDeliveryLocation: !!data.deliveryLocation,
+        deliveryLocation: data.deliveryLocation,
+        hasAddress: !!data.address,
+        addressCoords: data.address ? { lat: data.address.latitude, lng: data.address.longitude } : null,
+      }, null, 2));
+    }
+  }, [data]);
+
   // --- 4. CREATE FUNCTION TO HANDLE CALLING ---
   const handleCallDriver = (): void => {
     if (data?.assignedDriver?.phone) {

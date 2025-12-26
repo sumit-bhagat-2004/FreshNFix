@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { FlatList, TouchableOpacity, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, TouchableOpacity, StyleSheet, View, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
@@ -156,6 +156,7 @@ type OrderHistoryNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 export const OrderHistoryScreen: React.FC = () => {
   const navigation = useNavigation<OrderHistoryNavigationProp>();
   const { theme } = useTheme();
+  const [refreshing, setRefreshing] = useState(false);
 
   // 1. Get the userId from our authSlice
   // Note: 'id' is the standard user ID field in our AuthUser type.
@@ -199,6 +200,17 @@ export const OrderHistoryScreen: React.FC = () => {
       console.error('OrderHistoryScreen: Error fetching orders', { userId, isError });
     }
   }, [isError, userId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } catch (error) {
+      console.error('Error refreshing orders:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // 3. Handle different loading states
   const renderContent = (): React.ReactElement => {
@@ -259,9 +271,17 @@ export const OrderHistoryScreen: React.FC = () => {
             }}
           />
         )}
-        onRefresh={refetch} // Allows user to pull-to-refresh
-        refreshing={isLoading}
+        onRefresh={onRefresh} // Allows user to pull-to-refresh
+        refreshing={refreshing}
         contentContainerStyle={styles.listContainer}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primary}
+          />
+        }
       />
     );
   };

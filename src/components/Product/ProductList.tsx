@@ -13,7 +13,7 @@ import { Layout, Column, Row, Card } from '../Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { apiSlice, useUpdateCartMutation } from '../../store/apiSlice';
 import { useAuthUser, useAppDispatch, useAppSelector } from '../../hooks/redux';
-import { addItem, selectCurrentCart } from '../../store/slices/cartSlice';
+import { addItem, selectCurrentCart, updateQuantity, removeItem } from '../../store/slices/cartSlice';
 import { CartItem } from '../../types/cart';
 import type { RootStackParamList } from '../../types/navigation';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -84,6 +84,10 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
   const screenWidth = Dimensions.get('window').width;
   const itemWidth = (screenWidth - 32) / 2; // Account for padding and gap
 
+  // Get quantity of this product in cart
+  const itemInCart = currentCart?.items.find(item => item.productId === product.id);
+  const quantityInCart = itemInCart?.quantity || 0;
+
   const handleProductPress = (): void => {
     if (currentUser) {
       // trackView({ userId: currentUser.id, productId: product.id })
@@ -107,7 +111,7 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
     }
   };
 
-  const handleAddToCart = async (): Promise<void> => {
+  const handleIncreaseQuantity = async (): Promise<void> => {
     if (!currentUser || !product.isAvailable || !currentCart) return;
 
     // Trigger button press animation
@@ -124,6 +128,24 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
       }),
     ]).start();
 
+    if (itemInCart) {
+      // Item already in cart, increase quantity
+      dispatch(updateQuantity({ itemId: itemInCart.id, quantity: itemInCart.quantity + 1 }));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.map(item => 
+          item.id === itemInCart.id 
+            ? { ...item, quantity: item.quantity + 1, totalItemPrice: item.basePrice * (item.quantity + 1) }
+            : item
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
+      return;
+    }
+
+    // First time adding to cart
     const cartItem: CartItem = {
       id: `${product.id}_${Date.now()}`,
       productId: product.id,
@@ -155,6 +177,36 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
       updateCart(updatedCartForBackend);
     } catch (error) {
       console.error('Failed to update cart:', error);
+    }
+  };
+
+  const handleDecreaseQuantity = async (): Promise<void> => {
+    if (!currentUser || !itemInCart || !currentCart) return;
+
+    if (itemInCart.quantity === 1) {
+      // Remove from cart if quantity is 1
+      dispatch(removeItem(itemInCart.id));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.filter(item => item.id !== itemInCart.id),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
+    } else {
+      // Decrease quantity
+      dispatch(updateQuantity({ itemId: itemInCart.id, quantity: itemInCart.quantity - 1 }));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.map(item => 
+          item.id === itemInCart.id 
+            ? { ...item, quantity: item.quantity - 1, totalItemPrice: item.basePrice * (item.quantity - 1) }
+            : item
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
     }
   };
 
@@ -252,18 +304,44 @@ const ProductGridItem: React.FC<ProductItemProps> = ({ product }) => {
 
           {/* Add to Cart Button - Moved here below price */}
           <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-            <TouchableOpacity
-              style={styles.cartButtonBottom}
-              onPress={handleAddToCart}
-              disabled={!product.isAvailable}
-            >
-              <Row align="center" gap="xs" justify="center">
-                <Icon name="cart-plus" size={16} color="#FFFFFF" />
-                <Typography variant="caption" color="white" style={styles.addToCartText}>
-                  Add
-                </Typography>
+            {quantityInCart > 0 ? (
+              <Row align="center" gap="xs" style={styles.quantityStepperContainer}>
+                <TouchableOpacity
+                  style={styles.quantityButton}
+                  onPress={handleDecreaseQuantity}
+                  disabled={!product.isAvailable}
+                >
+                  <Icon name="minus" size={16} color="#FFFFFF" />
+                </TouchableOpacity>
+                
+                <View style={styles.quantityDisplayContainer}>
+                  <Typography variant="subtitle2" style={styles.quantityDisplayText}>
+                    {quantityInCart}
+                  </Typography>
+                </View>
+                
+                <TouchableOpacity
+                  style={styles.quantityButton}
+                  onPress={handleIncreaseQuantity}
+                  disabled={!product.isAvailable}
+                >
+                  <Icon name="plus" size={16} color="#FFFFFF" />
+                </TouchableOpacity>
               </Row>
-            </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.cartButtonBottom}
+                onPress={handleIncreaseQuantity}
+                disabled={!product.isAvailable}
+              >
+                <Row align="center" gap="xs" justify="center">
+                  <Icon name="cart-plus" size={16} color="#FFFFFF" />
+                  <Typography variant="caption" color="white" style={styles.addToCartText}>
+                    Add
+                  </Typography>
+                </Row>
+              </TouchableOpacity>
+            )}
           </Animated.View>
         </Column>
       </Layout>
@@ -542,6 +620,32 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  quantityStepperContainer: {
+    marginTop: 8,
+    backgroundColor: '#28A745',
+    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+  },
+  quantityButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 6,
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quantityDisplayContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  quantityDisplayText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
   addToCartText: {
     fontWeight: 'bold',

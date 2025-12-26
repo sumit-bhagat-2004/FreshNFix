@@ -90,6 +90,10 @@ android {
         versionName "1.0"
         // Removed: react-native-camera is no longer used
         // Replaced with react-native-vision-camera
+        
+        // Metro bundler port for Customer App
+        resValue "integer", "react_native_dev_server_port", "8081"
+        buildConfigField "int", "METRO_PORT", "8081"
     }
     
     // Handle packaging conflicts between AndroidX and Support libraries

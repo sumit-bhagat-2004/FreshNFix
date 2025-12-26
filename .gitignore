@@ -119,8 +119,8 @@ ios/build/
 .DS_Store
 Thumbs.db
 
-# Delivery App (Separate Repository)
-FreshNFix-Delivery/
+# Delivery App (Now included in main repository)
+# FreshNFix-Delivery/
 
 # SETUP_FILES (Contains sensitive keystores and credentials)
 SETUP_FILES/

@@ -908,10 +908,10 @@ export const apiSlice = createApi({
       // No tags needed - we'll update the profile separately after getting the URL
     }),
 
-    // --- NEW MUTATION FOR REGISTERING FCM TOKEN ---
+    // --- NEW MUTATION FOR REGISTERING FCM TOKEN (DELIVERY APP) ---
     registerFCMToken: builder.mutation<RegisterFCMTokenResponse, RegisterFCMTokenData>({
       query: body => ({
-        url: '/register-fcm-token',
+        url: '/register-fcm-token-delivery', // Delivery app uses separate FCM table
         method: 'POST',
         body: body, // Sends { userId, fcmToken, deviceType, deviceId }
       }),
@@ -995,8 +995,8 @@ export const apiSlice = createApi({
      */
     updateDeliveryLocation: builder.mutation<UpdateDeliveryLocationResponse, UpdateDeliveryLocationData>({
       query: body => ({
-        url: '/delivery/location',
-        method: 'PUT',
+        url: '/delivery/update-location',
+        method: 'POST',
         body: body,
       }),
       // Optionally invalidate Order tags to refetch order status

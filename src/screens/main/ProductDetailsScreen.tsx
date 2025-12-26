@@ -27,6 +27,8 @@ import {
   addItem, // The *synchronous* local action
   selectCurrentCart,
   initializeCart, // We need this to make sure cart exists
+  updateQuantity,
+  removeItem,
 } from '../../store/slices/cartSlice';
 import { CartItem } from '../../types/cart';
 
@@ -49,6 +51,10 @@ const ProductDetailsScreen: React.FC = () => {
   // We need to read the current cart state
   const currentCart = useAppSelector(selectCurrentCart);
 
+  // Get quantity of this product in cart
+  const itemInCart = currentCart?.items.find(item => item.productId === productId);
+  const quantityInCart = itemInCart?.quantity || 0;
+
   if (isLoading) {
     return <FullScreenLoader message="Loading product details..." />;
   }
@@ -70,11 +76,28 @@ const ProductDetailsScreen: React.FC = () => {
     ? product.images.map((img: any) => ({ url: img.url }))
     : [{ url: 'https://via.placeholder.com/400x250' }];
 
-  // 3. Create the new "Add to Cart" handler
-  const handleAddToCart = (): void => {
+  // 3. Create the new "Add to Cart" / Increase Quantity handler
+  const handleIncreaseQuantity = (): void => {
     if (!currentUser) {
       // You can't add to cart if not logged in
       navigation.navigate('Auth' as never);
+      return;
+    }
+
+    // If item already in cart, just increase quantity
+    if (itemInCart && currentCart) {
+      dispatch(updateQuantity({ itemId: itemInCart.id, quantity: itemInCart.quantity + 1 }));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.map(item => 
+          item.id === itemInCart.id 
+            ? { ...item, quantity: item.quantity + 1, totalItemPrice: item.basePrice * (item.quantity + 1) }
+            : item
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
       return;
     }
 
@@ -152,10 +175,40 @@ const ProductDetailsScreen: React.FC = () => {
     console.log('Item added to cart successfully');
   };
 
+  const handleDecreaseQuantity = (): void => {
+    if (!currentUser || !itemInCart || !currentCart) return;
+
+    if (itemInCart.quantity === 1) {
+      // Remove from cart if quantity is 1
+      dispatch(removeItem(itemInCart.id));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.filter(item => item.id !== itemInCart.id),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
+    } else {
+      // Decrease quantity
+      dispatch(updateQuantity({ itemId: itemInCart.id, quantity: itemInCart.quantity - 1 }));
+      
+      const updatedCart = {
+        ...currentCart,
+        items: currentCart.items.map(item => 
+          item.id === itemInCart.id 
+            ? { ...item, quantity: item.quantity - 1, totalItemPrice: item.basePrice * (item.quantity - 1) }
+            : item
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      updateCart(updatedCart);
+    }
+  };
+
   // New function for Buy Now - adds to cart and navigates
   const handleBuyNow = async (): Promise<void> => {
     // First add the item to cart
-    await handleAddToCart();
+    await handleIncreaseQuantity();
     
     // Navigate to Cart tab within MainTabs
     // @ts-ignore - navigation types need updating
@@ -375,14 +428,52 @@ const ProductDetailsScreen: React.FC = () => {
       {/* 4. Add the buttons at the bottom */}
       <Layout padding="lg" style={styles.bottomContainer}>
         <Row gap="md">
-          <Box flex={1}>
-            <AnimatedButton
-              title="Add to Cart"
-              onPress={handleAddToCart}
-              hapticFeedback={true}
-              variant="outline"
-            />
-          </Box>
+          {quantityInCart > 0 ? (
+            <>
+              <Box flex={1}>
+                <TouchableOpacity
+                  style={styles.quantityStepperButton}
+                  onPress={handleDecreaseQuantity}
+                >
+                  <Row align="center" justify="center" gap="xs">
+                    <Icon name="remove-circle-outline" size={24} color="#FFFFFF" />
+                    <Typography variant="subtitle2" color="white" style={{ fontWeight: 'bold' }}>
+                      Remove
+                    </Typography>
+                  </Row>
+                </TouchableOpacity>
+              </Box>
+              
+              <Box style={styles.quantityDisplay}>
+                <Typography variant="h4" style={{ color: '#28A745', fontWeight: 'bold' }}>
+                  {quantityInCart}
+                </Typography>
+              </Box>
+              
+              <Box flex={1}>
+                <TouchableOpacity
+                  style={styles.quantityStepperButton}
+                  onPress={handleIncreaseQuantity}
+                >
+                  <Row align="center" justify="center" gap="xs">
+                    <Icon name="add-circle-outline" size={24} color="#FFFFFF" />
+                    <Typography variant="subtitle2" color="white" style={{ fontWeight: 'bold' }}>
+                      Add More
+                    </Typography>
+                  </Row>
+                </TouchableOpacity>
+              </Box>
+            </>
+          ) : (
+            <Box flex={1}>
+              <AnimatedButton
+                title="Add to Cart"
+                onPress={handleIncreaseQuantity}
+                hapticFeedback={true}
+                variant="outline"
+              />
+            </Box>
+          )}
           <Box flex={1}>
             <AnimatedButton
               title="Buy Now"
@@ -557,6 +648,24 @@ const styles = StyleSheet.create({
   },
   bottomContainer: {
     borderTopWidth: 1,
+  },
+  quantityStepperButton: {
+    backgroundColor: '#28A745',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+  },
+  quantityDisplay: {
+    backgroundColor: '#F0F0F0',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 60,
   },
 });
 

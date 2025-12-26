@@ -995,8 +995,8 @@ export const apiSlice = createApi({
      */
     updateDeliveryLocation: builder.mutation<UpdateDeliveryLocationResponse, UpdateDeliveryLocationData>({
       query: body => ({
-        url: '/delivery/location',
-        method: 'PUT',
+        url: '/delivery/update-location',
+        method: 'POST',
         body: body,
       }),
       // Optionally invalidate Order tags to refetch order status
