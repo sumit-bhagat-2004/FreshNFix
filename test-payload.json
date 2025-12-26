@@ -1,9 +1,0 @@
-{
-  "userId": "51a34d2a-f051-7030-7980-8298f7be8c46",
-  "title": "Test Notification",
-  "message": "Hello from FCM! Your notification system is working.",
-  "data": {
-    "type": "test",
-    "action": "view_test"
-  }
-}
