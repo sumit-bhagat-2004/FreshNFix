@@ -42,6 +42,9 @@ export interface UserProfile {
   phoneNumber: string;
   avatar?: string;
 
+  // Role for staff management
+  role: 'admin' | 'inventory_manager' | 'delivery_boy' | 'customer';
+
   // Preferences
   dietaryRestrictions: string[];
   favoriteCuisines: string[];
@@ -63,4 +66,17 @@ export interface UserProfile {
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
+}
+
+export interface Staff {
+  id: string;
+  userId: string; // Cognito user ID
+  name: string;
+  phoneNumber: string;
+  email?: string;
+  role: 'admin' | 'inventory_manager' | 'delivery_boy';
+  isActive: boolean;
+  assignedOrders?: string[]; // For delivery boys
+  createdAt: string;
+  updatedAt: string;
 }

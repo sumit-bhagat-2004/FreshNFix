@@ -49,6 +49,11 @@ export interface Order {
   orderStatus: OrderStatus;
   statusHistory: OrderStatusEvent[];
 
+  // For admin management
+  assignedDeliveryBoyId?: string;
+  assignedDeliveryBoyName?: string;
+  remarks?: string;
+
   paymentDetails: {
     razorpay_payment_id: string;
     razorpay_order_id: string;

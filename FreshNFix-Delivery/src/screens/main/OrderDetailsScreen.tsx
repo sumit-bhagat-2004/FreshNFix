@@ -166,14 +166,20 @@ const OrderDetailsScreen: React.FC = () => {
           onPress: async (): Promise<void> => {
             try {
               // Call the mutation
+              console.log('Cancelling order:', { userId, orderId: order.orderId });
               await cancelOrder({ userId, orderId: order.orderId }).unwrap();
               // If successful, show a confirmation
               Alert.alert('Success', 'Your order has been cancelled.');
               // Go back to the previous screen (the order list)
               navigation.goBack();
-            } catch (err) {
+            } catch (err: any) {
+              console.error('Cancel order error:', err);
+              console.error('Error details:', JSON.stringify(err, null, 2));
               // If it fails (e.g., 409 Conflict), show the error
-              Alert.alert('Cancellation Failed', (err as any).data?.error || 'Could not cancel the order.');
+              Alert.alert(
+                'Cancellation Failed', 
+                err.data?.error || err.message || 'Could not cancel the order. Please try again.'
+              );
             }
           },
         },

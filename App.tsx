@@ -52,10 +52,19 @@ const amplifyConfig = {
 // Configure Amplify with manual configuration using correct User Pool ID
 Amplify.configure(amplifyConfig);
 
+// --- ADD THIS IMPORT ---
+import { useRegisterFCMTokenMutation } from './src/store/apiSlice';
+import { selectUserId } from './src/store/slices/authSlice';
+import { useSelector } from 'react-redux';
+import { Platform } from 'react-native';
+import DeviceInfo from 'react-native-device-info';
+
 // Location-aware wrapper component
 const AppWithLocation: React.FC = () => {
   const dispatch = useAppDispatch();
   const { getCurrentLocation, location, permissionGranted, error } = useLocation();
+  const [registerFCMToken] = useRegisterFCMTokenMutation();
+  const userId = useSelector(selectUserId);
 
   console.log('🏠 AppWithLocation: Component mounted');
 
@@ -88,6 +97,36 @@ const AppWithLocation: React.FC = () => {
     }
   }, [location, permissionGranted, error, dispatch]);
 
+  // Register FCM token when user logs in
+  useEffect(() => {
+    const registerToken = async () => {
+      if (userId) {
+        const fcmToken = notificationService.getToken();
+        if (fcmToken) {
+          try {
+            console.log('🔔 Registering FCM token for user:', userId);
+            const deviceId = await DeviceInfo.getUniqueId();
+            await registerFCMToken({
+              userId,
+              fcmToken,
+              deviceType: Platform.OS as 'ios' | 'android',
+              deviceId,
+            }).unwrap();
+            console.log('🔔 FCM token registered successfully');
+          } catch (error) {
+            console.error('🔔 Failed to register FCM token:', error);
+          }
+        } else {
+          console.log('🔔 No FCM token available yet, will retry');
+          // Token might not be available immediately, retry after a delay
+          setTimeout(registerToken, 2000);
+        }
+      }
+    };
+
+    registerToken();
+  }, [userId, registerFCMToken]);
+
   return (
     <LoadingProvider>
       {/* Ensure status bar is opaque over app content so SafeArea insets work predictably */}
@@ -104,7 +143,12 @@ const App: React.FC = () => {
   // --- 3. ADD useEffect HOOK TO CONFIGURE NOTIFICATIONS ---
   useEffect(() => {
     // Configure push notifications on app load
-    notificationService.configure();
+    // Pass callback to register token with backend when received
+    notificationService.configure(async (fcmToken: string) => {
+      console.log('🔔 FCM Token received in App.tsx:', fcmToken);
+      // We'll register the token after user logs in
+      // For now, just store it locally or in Redux if needed
+    });
 
     // --- ADD THIS LINE ---
     // Initialize the payment service (for device fingerprinting, etc.)

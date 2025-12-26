@@ -42,6 +42,9 @@ export interface UserProfile {
   phoneNumber: string;
   avatar?: string;
 
+  // Razorpay customer ID for saved cards
+  razorpayCustomerId?: string;
+
   // Preferences
   dietaryRestrictions: string[];
   favoriteCuisines: string[];

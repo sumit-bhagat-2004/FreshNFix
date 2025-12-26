@@ -35,6 +35,22 @@ interface SupportTicketResponse {
   };
 }
 
+// Support Ticket interface for list view
+export interface SupportTicket {
+  ticketId: string;
+  userId: string;
+  orderId: string;
+  subject: string;
+  description: string;
+  status: 'open' | 'in-progress' | 'resolved' | 'closed';
+  createdAt: number;
+}
+
+interface GetSupportTicketsResponse {
+  tickets: SupportTicket[];
+  count: number;
+}
+
 // --- ADD THESE NEW TYPES ---
 // This is the data we expect from our 'getProfile' Lambda
 export interface UserProfile {
@@ -73,6 +89,8 @@ export interface PaymentMethodData {
   last4: string;
   brand: string;
   expiry: string;
+  tokenId?: string; // Razorpay token ID (production)
+  customerId?: string; // Razorpay customer ID (production)
 }
 
 // This is the data we will send TO the mutation hook
@@ -81,10 +99,48 @@ export interface AddPaymentMethodData {
   paymentMethod: PaymentMethodData;
 }
 
+// --- NEW TYPES FOR RAZORPAY TOKENIZATION (PRODUCTION) ---
+export interface CreateRazorpayTokenData {
+  userId: string;
+  email: string;
+  phone: string;
+  name: string;
+  cardNumber: string;
+  cardExpiry: string; // MM/YY format
+  cardCvv: string;
+}
+
+export interface RazorpayTokenResponse {
+  success: boolean;
+  customerId: string;
+  tokenId: string;
+  cardDetails: {
+    last4: string;
+    brand: string;
+    type: string;
+    issuer: string;
+    expiry: string;
+  };
+  message?: string;
+}
+
 // --- NEW TYPE FOR NOTIFICATION SETTINGS ---
 export interface NotificationPreferences {
   promotionalEmails: boolean;
   orderUpdates: boolean;
+}
+
+// --- NEW TYPES FOR FCM TOKEN REGISTRATION ---
+export interface RegisterFCMTokenData {
+  userId: string;
+  fcmToken: string;
+  deviceType: 'ios' | 'android';
+  deviceId?: string;
+}
+
+export interface RegisterFCMTokenResponse {
+  success: boolean;
+  message: string;
 }
 
 // --- NEW TYPE FOR ACCESSIBILITY SETTINGS ---
@@ -101,6 +157,19 @@ export interface DeleteAccountData {
 // This is the response we expect FROM the Lambda
 export interface DeleteAccountResponse {
   message: string;
+}
+
+// --- ADD TYPES FOR IMAGE UPLOAD ---
+export interface UploadImageData {
+  imageData: string; // base64 encoded image
+  imageType: 'profile' | 'product' | 'other';
+  fileExtension: string;
+}
+
+export interface UploadImageResponse {
+  success: boolean;
+  imageUrl?: string;
+  message?: string;
 }
 
 // --- ADD THIS NEW TYPE ---
@@ -129,10 +198,10 @@ export interface OrderStatusResponse {
 const baseQuery = fetchBaseQuery({
   baseUrl: 'https://dix5cxhi5i.execute-api.ap-south-1.amazonaws.com/prod/', // Updated to REST API
   prepareHeaders: (headers, { getState }) => {
-    // Add auth headers if needed
-    const token = (getState() as RootState).auth.tokens.accessToken;
+    // Add auth headers if needed - use idToken for AWS API Gateway Cognito authorizer
+    const token = (getState() as RootState).auth.tokens.idToken;
     if (token) {
-      headers.set('authorization', `Bearer ${token}`);
+      headers.set('authorization', token);
     }
     return headers;
   },
@@ -166,10 +235,11 @@ export const apiSlice = createApi({
       }),
     }),
     updateUserProfile: builder.mutation({
-      query: profileData => ({
+      query: ({ token, ...profileData }) => ({
         url: '/user/profile',
         method: 'PUT',
         body: profileData,
+        headers: token ? { authorization: token } : {},
       }),
     }),
 
@@ -539,19 +609,86 @@ export const apiSlice = createApi({
 
     // --- 1. ADD THIS NEW ENDPOINT ---
     /**
-     * Create Razorpay Order Endpoint
+     * Create Razorpay Order Endpoint (with customer support)
      * Corresponds to our `createRazorpayOrder` Lambda
      */
     createRazorpayOrder: builder.mutation<
-      { orderId: string; amount: number; currency: string }, // What it returns
-      { amount: number; currency: string } // What we send (in paise)
+      { 
+        orderId: string; 
+        amount: number; 
+        currency: string;
+        customerId?: string; // Razorpay customer ID for saved cards
+      },
+      { 
+        amount: number; 
+        currency: string;
+        userId?: string; // Our user ID
+        customerName?: string; // User name for customer creation
+        customerPhone?: string; // User phone for customer creation
+        customerEmail?: string; // Optional email
+      }
     >({
-      query: ({ amount, currency }) => ({
+      query: (body) => ({
         url: 'createRazorpayOrder',
         method: 'POST',
-        body: { amount, currency },
+        body,
       }),
       // This doesn't need to invalidate any tags
+    }),
+
+    /**
+     * Create Razorpay Customer Endpoint
+     * Creates or retrieves a Razorpay customer for saved cards
+     */
+    createRazorpayCustomer: builder.mutation<
+      { 
+        customerId: string;
+        name: string;
+        contact: string;
+        email?: string;
+        created: boolean;
+      },
+      { 
+        userId: string;
+        name: string;
+        phone: string;
+        email?: string;
+      }
+    >({
+      query: (body) => ({
+        url: 'createRazorpayCustomer',
+        method: 'POST',
+        body,
+      }),
+    }),
+
+    /**
+     * Get Razorpay Tokens Endpoint
+     * Fetches saved payment tokens for a customer
+     */
+    getRazorpayTokens: builder.mutation<
+      { 
+        tokens: Array<{
+          id: string;
+          tokenId: string;
+          customerId: string;
+          last4: string;
+          brand: string;
+          type: string;
+          issuer: string;
+          expiryMonth: string;
+          expiryYear: string;
+          createdAt: number;
+        }>;
+        count: number;
+      },
+      { customerId: string }
+    >({
+      query: (body) => ({
+        url: 'getRazorpayTokens',
+        method: 'POST',
+        body,
+      }),
     }),
 
     // --- 2. UPDATE THIS EXISTING ENDPOINT ---
@@ -651,6 +788,16 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, arg) => [{ type: 'Profile', id: arg.userId }],
     }),
 
+    // --- NEW MUTATION FOR RAZORPAY TOKENIZATION (PRODUCTION) ---
+    createRazorpayToken: builder.mutation<RazorpayTokenResponse, CreateRazorpayTokenData>({
+      query: body => ({
+        url: '/payment/tokenize',
+        method: 'POST',
+        body: body,
+      }),
+      // No tags to invalidate - this is just tokenization
+    }),
+
     // --- NEW MUTATION FOR DELETING A USER'S ACCOUNT ---
     deleteAccount: builder.mutation<DeleteAccountResponse, DeleteAccountData>({
       query: body => ({
@@ -660,6 +807,25 @@ export const apiSlice = createApi({
       }),
       // Note: We don't need to invalidate tags here,
       // because the user will be logged out immediately.
+    }),
+
+    // --- NEW MUTATION FOR UPLOADING IMAGES TO S3 ---
+    uploadImageToS3: builder.mutation<UploadImageResponse, UploadImageData>({
+      query: body => ({
+        url: '/images/upload', // This endpoint maps to uploadImageToS3 Lambda
+        method: 'POST',
+        body: body, // Sends { imageData, imageType, fileExtension }
+      }),
+      // No tags needed - we'll update the profile separately after getting the URL
+    }),
+
+    // --- NEW MUTATION FOR REGISTERING FCM TOKEN ---
+    registerFCMToken: builder.mutation<RegisterFCMTokenResponse, RegisterFCMTokenData>({
+      query: body => ({
+        url: '/register-fcm-token',
+        method: 'POST',
+        body: body, // Sends { userId, fcmToken, deviceType, deviceId }
+      }),
     }),
 
     // --- NEW MUTATION FOR CANCELLING AN ORDER ---
@@ -685,8 +851,27 @@ export const apiSlice = createApi({
         method: 'POST',
         body: body, // Sends { userId, orderId, subject, description }
       }),
-      // We can add invalidation later if we build a "list tickets" screen
-      // For now, it just performs the action.
+      // Invalidate support tickets list when a new ticket is created
+      invalidatesTags: () => [{ type: 'SupportTicket', id: 'LIST' }],
+    }),
+
+    // --- NEW QUERY FOR GETTING SUPPORT TICKETS ---
+    getSupportTickets: builder.query<GetSupportTicketsResponse, { userId: string }>({
+      query: ({ userId }) => ({
+        url: '/support-tickets',
+        method: 'POST',
+        body: { userId },
+      }),
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.tickets.map(({ ticketId }) => ({
+                type: 'SupportTicket' as const,
+                id: ticketId,
+              })),
+              { type: 'SupportTicket', id: 'LIST' },
+            ]
+          : [{ type: 'SupportTicket', id: 'LIST' }],
     }),
   }),
 });
@@ -704,6 +889,7 @@ export const {
   useGetRestaurantsQuery,
   useGetRestaurantWithMenuQuery,
   useToggleProductFavoriteMutation,
+  useCreateRazorpayCustomerMutation, // New hook for creating Razorpay customers
   useGetUserFavoritesQuery,
   useGetUserProductPreferencesQuery,
   useUpdateUserProductPreferencesMutation,
@@ -731,10 +917,15 @@ export const {
   useGetOrderStatusQuery, // <-- ADD THIS
   useCancelOrderMutation, // <-- ADD THIS
   useCreateSupportTicketMutation, // <-- ADD THIS
+  useGetSupportTicketsQuery, // <-- ADD THIS
   useGetProfileQuery, // <-- ADD THIS
   useUpdateProfileMutation, // <-- ADD THIS
   useAddPaymentMethodMutation, // <-- ADD THIS
+  useCreateRazorpayTokenMutation, // <-- ADD THIS (PRODUCTION)
+  useGetRazorpayTokensMutation, // <-- ADD THIS (Fetch saved payment tokens)
   useDeleteAccountMutation, // <-- ADD THIS
+  useUploadImageToS3Mutation, // <-- ADD THIS
+  useRegisterFCMTokenMutation, // <-- ADD THIS
 } = apiSlice;
 
 // Export the reducer

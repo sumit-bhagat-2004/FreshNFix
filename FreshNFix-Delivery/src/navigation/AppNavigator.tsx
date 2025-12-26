@@ -11,6 +11,7 @@ import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator'; // Note the change here
 import { useTheme } from '../contexts/ThemeContext';
 import { createNavigationTheme } from './NavigationTheme';
+import { useCheckUserRole } from '../hooks/useCheckUserRole';
 
 const Stack = createNativeStackNavigator();
 
@@ -18,6 +19,9 @@ const AppNavigator: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const navigationTheme = createNavigationTheme(theme, isDarkMode);
+
+  // Check and set user role when authentication state changes
+  useCheckUserRole();
 
   return (
     <NavigationContainer theme={navigationTheme}>

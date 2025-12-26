@@ -69,11 +69,17 @@ export const EditProfileScreen = () => {
 
   // 6. Handle the save button press
   const handleSave = async () => {
-    if (!userId) return;
+    if (!userId) {
+      Alert.alert('Error', 'User ID not found');
+      return;
+    }
+
+    console.log('Updating profile for userId:', userId);
+    console.log('Profile data:', { name, email });
 
     try {
       // Call the mutation with only the fields we're editing
-      await updateProfile({
+      const result = await updateProfile({
         userId,
         profile: {
           name: name,
@@ -81,11 +87,15 @@ export const EditProfileScreen = () => {
         },
       }).unwrap();
 
+      console.log('Update successful:', result);
       // If successful, show an alert and close the modal
       Alert.alert('Success', 'Your profile has been updated.');
       navigation.goBack();
-    } catch (err) {
-      Alert.alert('Error', 'Could not update your profile.');
+    } catch (err: any) {
+      console.error('Update profile error:', err);
+      console.error('Error details:', JSON.stringify(err, null, 2));
+      const errorMessage = err?.data?.message || err?.message || 'Could not update your profile.';
+      Alert.alert('Error', errorMessage);
     }
   };
 

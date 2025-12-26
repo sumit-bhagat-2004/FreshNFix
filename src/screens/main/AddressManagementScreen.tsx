@@ -1,10 +1,11 @@
-import React, { JSX } from 'react';
-import { StyleSheet, Alert, FlatList } from 'react-native';
+import React, { JSX, useState } from 'react';
+import { StyleSheet, Alert, FlatList, Modal, TextInput, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useGetProfileQuery, useUpdateProfileMutation } from '../../store/apiSlice';
 import { RootState } from '../../store/store';
+import { useTheme } from '../../contexts/ThemeContext';
 import { Column, Card, Center, Row } from '../../components/Layout/Layout';
-import { Heading1, BodyText } from '../../components/Typography/Typography';
+import { Heading1, BodyText, Heading3 } from '../../components/Typography/Typography';
 import { Spinner } from '../../components/Loading/LoadingComponents';
 import AnimatedButton from '../../components/Button/AnimatedButton';
 
@@ -15,13 +16,24 @@ type Address = {
   name: string;
   street: string;
   city: string;
+  state?: string;
   postalCode: string;
   phone: string;
 };
 
 // --- Main Address Management Screen ---
 export const AddressManagementScreen = (): JSX.Element => {
+  const { theme } = useTheme();
   const userId = useSelector((state: RootState) => state.auth.user?.id);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [addressForm, setAddressForm] = useState({
+    name: '',
+    street: '',
+    city: '',
+    state: '',
+    postalCode: '',
+    phone: '',
+  });
 
   // 2. Fetch current profile data
   const {
@@ -35,18 +47,24 @@ export const AddressManagementScreen = (): JSX.Element => {
   // 3. Get the update mutation function
   const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
 
-  // 4. Handle Adding a New Address
+  // 4. Handle Adding a New Address with form
   const handleAddAddress = async (): Promise<void> => {
     if (!userId || !profile) return;
 
-    // Create a new mock address
+    // Validate form
+    if (!addressForm.name || !addressForm.street || !addressForm.city || !addressForm.postalCode) {
+      Alert.alert('Error', 'Please fill in all required fields');
+      return;
+    }
+
     const newAddress: Address = {
       id: `addr_${Math.random().toString(36).substring(2, 9)}`,
-      name: 'New Mock Address',
-      street: '123 Test St',
-      city: 'Kolkata',
-      postalCode: '700001',
-      phone: '9876543210',
+      name: addressForm.name,
+      street: addressForm.street,
+      city: addressForm.city,
+      state: addressForm.state,
+      postalCode: addressForm.postalCode,
+      phone: addressForm.phone,
     };
 
     const currentAddresses = profile.addresses || [];
@@ -59,6 +77,9 @@ export const AddressManagementScreen = (): JSX.Element => {
         },
       }).unwrap();
       Alert.alert('Success', 'New address added!');
+      setModalVisible(false);
+      // Reset form
+      setAddressForm({ name: '', street: '', city: '', state: '', postalCode: '', phone: '' });
     } catch (err) {
       Alert.alert('Error', 'Could not add address.');
     }
@@ -93,7 +114,7 @@ export const AddressManagementScreen = (): JSX.Element => {
           <Heading1>{item.name}</Heading1>
           <BodyText style={styles.addressText}>{item.street}</BodyText>
           <BodyText style={styles.addressText}>
-            {item.city}, {item.postalCode}
+            {item.city}{item.state && `, ${item.state}`} - {item.postalCode}
           </BodyText>
           <BodyText style={styles.addressText}>{item.phone}</BodyText>
         </Column>
@@ -121,10 +142,10 @@ export const AddressManagementScreen = (): JSX.Element => {
   const addresses = profile?.addresses || [];
 
   return (
-    <Column style={styles.container}>
+    <Column style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <AnimatedButton
         title="Add New Address"
-        onPress={handleAddAddress}
+        onPress={() => setModalVisible(true)}
         loading={isUpdating}
         disabled={isUpdating}
         style={styles.addButton}
@@ -140,6 +161,89 @@ export const AddressManagementScreen = (): JSX.Element => {
           </Center>
         }
       />
+
+      {/* Add Address Modal */}
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Card style={[styles.modalCard, { backgroundColor: theme.colors.background }]}>
+            <Heading3 style={styles.modalTitle}>Add New Address</Heading3>
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="Address Name (e.g., Home, Office)"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.name}
+              onChangeText={(text) => setAddressForm({ ...addressForm, name: text })}
+            />
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="Street Address"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.street}
+              onChangeText={(text) => setAddressForm({ ...addressForm, street: text })}
+              multiline
+            />
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="City"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.city}
+              onChangeText={(text) => setAddressForm({ ...addressForm, city: text })}
+            />
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="State (Optional)"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.state}
+              onChangeText={(text) => setAddressForm({ ...addressForm, state: text })}
+            />
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="Postal Code"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.postalCode}
+              onChangeText={(text) => setAddressForm({ ...addressForm, postalCode: text })}
+              keyboardType="numeric"
+            />
+
+            <TextInput
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.text }]}
+              placeholder="Phone Number"
+              placeholderTextColor={theme.colors.textSecondary}
+              value={addressForm.phone}
+              onChangeText={(text) => setAddressForm({ ...addressForm, phone: text })}
+              keyboardType="phone-pad"
+            />
+
+            <Row style={styles.modalButtons}>
+              <AnimatedButton
+                title="Cancel"
+                onPress={() => {
+                  setModalVisible(false);
+                  setAddressForm({ name: '', street: '', city: '', state: '', postalCode: '', phone: '' });
+                }}
+                style={[styles.modalButton, styles.cancelButton]}
+              />
+              <AnimatedButton
+                title="Add Address"
+                onPress={handleAddAddress}
+                loading={isUpdating}
+                disabled={isUpdating}
+                style={[styles.modalButton, styles.addAddressButton]}
+              />
+            </Row>
+          </Card>
+        </View>
+      </Modal>
     </Column>
   );
 };
@@ -147,7 +251,6 @@ export const AddressManagementScreen = (): JSX.Element => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5', // Default background color
   },
   loadingContainer: {
     flex: 1,
@@ -184,6 +287,41 @@ const styles = StyleSheet.create({
   emptyContainer: {
     marginTop: 40,
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 400,
+    padding: 20,
+    borderRadius: 12,
+  },
+  modalTitle: {
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    fontSize: 16,
+  },
+  modalButtons: {
+    marginTop: 20,
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+  },
+  cancelButton: {
+    backgroundColor: '#6c757d',
+  },
+  addAddressButton: {},
 });
 
 export default AddressManagementScreen;

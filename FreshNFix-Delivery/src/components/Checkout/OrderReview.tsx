@@ -46,13 +46,25 @@ export const OrderReview: React.FC = () => {
               <Spacer size="xs" />
               {deliveryAddress ? (
                 <>
+                  {(deliveryAddress.label || deliveryAddress.name) && (
+                    <BodyText weight="bold">
+                      {deliveryAddress.label || deliveryAddress.name}
+                    </BodyText>
+                  )}
                   <BodyText>
-                    {deliveryAddress.streetAddress}
+                    {deliveryAddress.streetAddress || deliveryAddress.street || 'No street address'}
                     {deliveryAddress.apartment && `, ${deliveryAddress.apartment}`}
                   </BodyText>
                   <BodyText>
-                    {deliveryAddress.city}, {deliveryAddress.state} - {deliveryAddress.postalCode}
+                    {deliveryAddress.city}
+                    {deliveryAddress.state && `, ${deliveryAddress.state}`}
+                    {deliveryAddress.postalCode && ` - ${deliveryAddress.postalCode}`}
                   </BodyText>
+                  {(deliveryAddress.contactPhone || deliveryAddress.phone) && (
+                    <BodyText color="textSecondary">
+                      Phone: {deliveryAddress.contactPhone || deliveryAddress.phone}
+                    </BodyText>
+                  )}
                 </>
               ) : (
                 <BodyText color="error">No address selected.</BodyText>

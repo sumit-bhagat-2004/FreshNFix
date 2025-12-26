@@ -8,31 +8,34 @@ import {
   TouchableOpacity,
   Text,
   ScrollView,
+  PermissionsAndroid,
+  Platform,
 } from 'react-native';
 import Share from 'react-native-share';
 import * as RNFS from 'react-native-fs';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import type { MainTabScreenProps } from '../../types/navigation';
+import type { MainTabScreenProps, RootStackParamList } from '../../types/navigation';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   useGetProfileQuery,
   useUpdateProfileMutation,
   useDeleteAccountMutation,
+  useUploadImageToS3Mutation,
 } from '../../store/apiSlice';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { RootState } from '../../store/store';
 import { signOutUser } from '../../store/slices/authSlice';
 import { useTheme } from '../../contexts/ThemeContext';
-import { Column, Card, Center, Row, SafeLayout } from '../../components/Layout/Layout';
-import { Heading1, Heading3, Heading2, BodyText, Caption } from '../../components/Typography/Typography';
+import { Column, Card, Center, SafeLayout } from '../../components/Layout/Layout';
+import { Heading3, Heading2, BodyText } from '../../components/Typography/Typography';
 import { Spinner } from '../../components/Loading/LoadingComponents';
-import AnimatedButton from '../../components/Button/AnimatedButton';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 // Use the navigation props for this tab screen
 export const ProfileScreen = () => {
-  const { theme, themeMode, setThemeMode } = useTheme(); // <-- MODIFIED
-  const navigation = useNavigation<MainTabScreenProps<'Profile'>['navigation']>();
+  const { theme, themeMode, setThemeMode } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const dispatch = useDispatch();
 
   // 1. Get the userId from our authSlice
@@ -61,6 +64,9 @@ export const ProfileScreen = () => {
 
   // --- ADD THIS LINE ---
   const [deleteAccount, { isLoading: isDeleting }] = useDeleteAccountMutation();
+
+  // --- ADD THIS LINE ---
+  const [uploadImage, { isLoading: isUploading }] = useUploadImageToS3Mutation();
 
   // This function will be called when a toggle is flipped
   const handleNotificationChange = async (
@@ -188,33 +194,186 @@ export const ProfileScreen = () => {
   };
 
   // --- ADD THIS NEW FUNCTION ---
-  const handleChoosePhoto = () => {
-    if (!userId) return;
+  const handleChoosePhoto = async () => {
+    console.log('🖼️ ==================== START handleChoosePhoto ====================');
+    console.log('🖼️ handleChoosePhoto called');
+    console.log('🖼️ userId:', userId);
+    console.log('🖼️ isUploading:', isUploading);
+    console.log('🖼️ Platform:', Platform.OS, 'Version:', Platform.Version);
+    
+    if (!userId) {
+      console.error('❌ No userId found');
+      Alert.alert('Error', 'User ID not found');
+      console.log('🖼️ ==================== END (no userId) ====================');
+      return;
+    }
 
-    launchImageLibrary({ mediaType: 'photo', quality: 0.5 }, async response => {
-      if (response.didCancel) {
-        console.log('User cancelled image picker');
-      } else if (response.errorCode) {
-        Alert.alert('Error', 'ImagePicker Error: ' + response.errorMessage);
-      } else if (response.assets && response.assets.length > 0) {
-        // We have a photo!
-        // In a real app, you'd upload this file (response.assets[0].uri)
-        // to S3 and get a URL.
-        // For now, we will just save a MOCK URL.
-        const mockImageUrl = `https://i.pravatar.cc/150?u=${userId}`;
-
-        try {
-          await updateProfile({
-            userId,
-            profile: {
-              profileImageUrl: mockImageUrl,
+    try {
+      // Request permissions on Android
+      if (Platform.OS === 'android') {
+        console.log('🔐 Requesting Android permissions...');
+        const androidVersion = Platform.Version;
+        console.log('📱 Android version:', androidVersion);
+        
+        let granted;
+        if (androidVersion >= 33) {
+          console.log('📱 Using READ_MEDIA_IMAGES permission');
+          // Android 13+
+          granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+            {
+              title: 'Photo Library Permission',
+              message: 'FreshNFix needs access to your photos to update your profile picture',
+              buttonNeutral: 'Ask Me Later',
+              buttonNegative: 'Cancel',
+              buttonPositive: 'OK',
             },
-          }).unwrap();
-        } catch (err) {
-          Alert.alert('Error', 'Could not save profile picture.');
+          );
+        } else {
+          console.log('📱 Using READ_EXTERNAL_STORAGE permission');
+          // Android 12 and below
+          granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
+            {
+              title: 'Photo Library Permission',
+              message: 'FreshNFix needs access to your photos to update your profile picture',
+              buttonNeutral: 'Ask Me Later',
+              buttonNegative: 'Cancel',
+              buttonPositive: 'OK',
+            },
+          );
+        }
+        
+        console.log('🔐 Permission result:', granted);
+        
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+          console.log('❌ Permission denied');
+          Alert.alert('Permission Denied', 'Photo library permission is required to update your profile picture');
+          console.log('🖼️ ==================== END (permission denied) ====================');
+          return;
+        }
+        
+        console.log('✅ Permission granted');
+      }
+      
+      console.log('📸 About to call launchImageLibrary...');
+      console.log('📸 launchImageLibrary type:', typeof launchImageLibrary);
+      
+      const response = await launchImageLibrary({ 
+        mediaType: 'photo', 
+        quality: 0.5,
+        includeBase64: false,
+      });
+
+      console.log('📸 ✅ Image library response received!');
+      console.log('📸 Response keys:', Object.keys(response));
+      console.log('📸 Full response:', JSON.stringify(response, null, 2));
+
+      if (response.didCancel) {
+        console.log('❌ User cancelled image picker');
+        console.log('🖼️ ==================== END (user cancelled) ====================');
+        return;
+      } 
+      
+      if (response.errorCode) {
+        console.error('❌ ImagePicker Error:', response.errorCode, response.errorMessage);
+        Alert.alert('Error', 'ImagePicker Error: ' + response.errorMessage);
+        console.log('🖼️ ==================== END (error code) ====================');
+        return;
+      } 
+      
+      if (!response.assets || response.assets.length === 0) {
+        console.log('❌ No assets found in response');
+        Alert.alert('Error', 'No image selected');
+        console.log('🖼️ ==================== END (no assets) ====================');
+        return;
+      }
+
+      const asset = response.assets[0];
+      if (!asset || !asset.uri) {
+        console.log('❌ No URI in asset');
+        Alert.alert('Error', 'Could not get image URI');
+        console.log('🖼️ ==================== END (no URI) ====================');
+        return;
+      }
+
+      let imageUri = asset.uri;
+
+      console.log('✅ Selected image URI:', imageUri);
+
+      // Android file URIs need special handling
+      // Remove 'file://' prefix if present
+      if (imageUri.startsWith('file://')) {
+        console.log('🔧 Removing file:// prefix');
+        imageUri = imageUri.substring(7);
+      }
+      
+      console.log('🔧 Cleaned URI:', imageUri);
+      console.log('📖 About to read file as base64...');
+      
+      // 1. Read the image file as base64
+      const base64Image = await RNFS.readFile(imageUri, 'base64');
+      console.log('✅ Base64 image length:', base64Image.length);
+
+      // 2. Determine file extension from the URI or mime type
+      let fileExtension = 'jpg';
+      if (asset.fileName) {
+        const parts = asset.fileName.split('.');
+        if (parts.length > 1) {
+          const ext = parts[parts.length - 1];
+          if (ext) {
+            fileExtension = ext.toLowerCase();
+          }
+        }
+      } else if (asset.type) {
+        // Parse from mime type like 'image/jpeg'
+        const parts = asset.type.split('/');
+        const mimeType = parts[1];
+        if (mimeType) {
+          fileExtension = mimeType === 'jpeg' ? 'jpg' : mimeType;
         }
       }
-    });
+      console.log('📝 File extension:', fileExtension);
+
+      // 3. Upload to S3 via Lambda
+      console.log('☁️ About to upload to S3...');
+      const uploadResult = await uploadImage({
+        imageData: base64Image,
+        imageType: 'profile',
+        fileExtension,
+      }).unwrap();
+
+      console.log('✅ Upload result:', uploadResult);
+
+      if (uploadResult.success && uploadResult.imageUrl) {
+        console.log('💾 Updating profile with image URL:', uploadResult.imageUrl);
+        // 4. Update profile with the real S3 URL
+        await updateProfile({
+          userId,
+          profile: {
+            profileImageUrl: uploadResult.imageUrl,
+          },
+        }).unwrap();
+
+        console.log('🎉 Profile picture updated successfully!');
+        Alert.alert('Success', 'Profile picture updated!');
+        console.log('🖼️ ==================== END (success) ====================');
+      } else {
+        console.error('❌ Upload failed:', uploadResult);
+        Alert.alert('Error', uploadResult.message || 'Could not upload image');
+        console.log('🖼️ ==================== END (upload failed) ====================');
+      }
+    } catch (err: any) {
+      console.error('💥 ==================== ERROR ====================');
+      console.error('💥 Caught error:', err);
+      console.error('💥 Error name:', err?.name);
+      console.error('💥 Error message:', err?.message);
+      console.error('💥 Error stack:', err?.stack);
+      console.error('💥 Full error details:', JSON.stringify(err, null, 2));
+      console.error('💥 ================================================');
+      const errorMessage = err?.data?.message || err?.message || 'Could not upload profile picture.';
+      Alert.alert('Error', errorMessage);
+    }
   };
 
   // --- ADD THIS NEW FUNCTION ---
@@ -292,285 +451,386 @@ export const ProfileScreen = () => {
 
     return (
       <Column>
-        {/* Profile Info Card */}
-        <Card style={styles.card}>
-          {/* --- MODIFIED LINE: Wrap title in a Row --- */}
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <Heading3>My Details</Heading3>
-
-            {/* --- ADD THIS BUTTON --- */}
-            <AnimatedButton
-              title="Edit"
-              onPress={() => navigation.navigate('EditProfile')}
-              style={{ paddingHorizontal: 16, paddingVertical: 6 }}
-              textStyle={{ fontSize: 14 }}
-            />
-          </Row>
-
-          {/* --- ADD THIS PROFILE PICTURE UI --- */}
+        {/* Profile Header Card */}
+        <Card style={styles.profileHeaderCard}>
           <Center style={styles.avatarSection}>
-            <TouchableOpacity onPress={handleChoosePhoto} activeOpacity={0.8}>
+            <TouchableOpacity 
+              onPress={handleChoosePhoto}
+              activeOpacity={0.8}
+              disabled={isUploading}
+            >
               <View style={styles.avatarWrapper}>
-                <Image
-                  source={
-                    profile.profileImageUrl
-                      ? { uri: profile.profileImageUrl }
-                      : { uri: 'https://via.placeholder.com/120x120/cccccc/666666?text=No+Photo' }
-                  }
-                  style={styles.avatar}
-                />
+                {isUploading ? (
+                  <View style={[styles.avatar, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#f0f0f0' }]}>
+                    <Spinner />
+                  </View>
+                ) : (
+                  <Image
+                    source={
+                      profile.profileImageUrl
+                        ? { uri: profile.profileImageUrl }
+                        : { uri: 'https://via.placeholder.com/120x120/cccccc/666666?text=No+Photo' }
+                    }
+                    style={styles.avatar}
+                  />
+                )}
                 <View style={[styles.editAvatarBadge, { backgroundColor: theme.colors.primary }]}>
-                  <Icon name="camera" size={16} color={theme.colors.white} />
+                  <Icon name="camera" size={18} color="#fff" />
                 </View>
               </View>
-              <BodyText style={[styles.changePhotoText, { color: theme.colors.primary }]}>
-                Change Photo
-              </BodyText>
             </TouchableOpacity>
           </Center>
 
-          <Row style={styles.detailRow}>
-            <BodyText>Name</BodyText>
-            <BodyText style={styles.valueText}>{profile.name || 'Not set'}</BodyText>
-          </Row>
-          <Row style={styles.detailRow}>
-            <BodyText>Email</BodyText>
-            <BodyText style={styles.valueText}>{profile.email || 'Not set'}</BodyText>
-          </Row>
-          <Row style={styles.detailRow}>
-            <BodyText>Phone</BodyText>
-            <BodyText style={styles.valueText}>
-              {userPhone?.e164Format || userPhone?.nationalNumber || 'Not available'}
+          <View style={styles.profileNameSection}>
+            <Heading2 style={[styles.profileName, { color: theme.colors.text }]}>
+              {profile.name || 'Guest User'}
+            </Heading2>
+            <BodyText style={[styles.profilePhone, { color: theme.colors.textSecondary }]}>
+              {userPhone?.e164Format || userPhone?.nationalNumber || profile.email || 'No contact info'}
             </BodyText>
-          </Row>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.editProfileButton, { backgroundColor: theme.colors.primary }]}
+            onPress={() => navigation.navigate('EditProfile')}
+            activeOpacity={0.8}
+          >
+            <Icon name="create-outline" size={18} color="#fff" />
+            <Text style={styles.editProfileText}>Edit Profile</Text>
+          </TouchableOpacity>
         </Card>
 
-        {/* --- ADD THIS NEW CARD --- */}
-        <Card style={styles.card}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <Heading3>Address Book</Heading3>
-            <AnimatedButton
-              title="Manage"
-              onPress={() => navigation.navigate('AddressManagement')}
-              style={{ paddingHorizontal: 16, paddingVertical: 6 }}
-              textStyle={{ fontSize: 14 }}
-            />
-          </Row>
-        </Card>
+        {/* Quick Actions Grid */}
+        <View style={styles.quickActionsGrid}>
+          <TouchableOpacity
+            style={[styles.quickActionCard, { backgroundColor: theme.colors.surface }]}
+            onPress={() => navigation.navigate('AddressManagement')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#4CAF50' + '20' }]}>
+              <Icon name="location" size={24} color="#4CAF50" />
+            </View>
+            <BodyText style={[styles.quickActionText, { color: theme.colors.text }]}>
+              Addresses
+            </BodyText>
+          </TouchableOpacity>
 
-        {/* --- ADD THIS NEW CARD --- */}
-        <Card style={styles.card}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <Heading3>Payment Methods</Heading3>
-            <AnimatedButton
-              title="Manage"
-              onPress={() => navigation.navigate('PaymentManagement')}
-              style={{ paddingHorizontal: 16, paddingVertical: 6 }}
-              textStyle={{ fontSize: 14 }}
-            />
-          </Row>
-        </Card>
+          <TouchableOpacity
+            style={[styles.quickActionCard, { backgroundColor: theme.colors.surface }]}
+            onPress={() => navigation.navigate('PaymentManagement')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#2196F3' + '20' }]}>
+              <Icon name="card" size={24} color="#2196F3" />
+            </View>
+            <BodyText style={[styles.quickActionText, { color: theme.colors.text }]}>
+              Payments
+            </BodyText>
+          </TouchableOpacity>
 
-        {/* --- ADD THIS NEW CARD --- */}
+          <TouchableOpacity
+            style={[styles.quickActionCard, { backgroundColor: theme.colors.surface }]}
+            onPress={() => navigation.navigate('Security')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#FF9800' + '20' }]}>
+              <Icon name="shield-checkmark" size={24} color="#FF9800" />
+            </View>
+            <BodyText style={[styles.quickActionText, { color: theme.colors.text }]}>
+              Security
+            </BodyText>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.quickActionCard, { backgroundColor: theme.colors.surface }]}
+            onPress={() => navigation.navigate('HelpSupport')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#9C27B0' + '20' }]}>
+              <Icon name="help-circle" size={24} color="#9C27B0" />
+            </View>
+            <BodyText style={[styles.quickActionText, { color: theme.colors.text }]}>
+              Help
+            </BodyText>
+          </TouchableOpacity>
+        </View>
+
+        {/* Preferences Section */}
+        <View style={styles.sectionHeader}>
+          <Heading3 style={[styles.sectionHeaderText, { color: theme.colors.text }]}>
+            Preferences
+          </Heading3>
+        </View>
+        {/* Preferences Section */}
+        <View style={styles.sectionHeader}>
+          <Heading3 style={[styles.sectionHeaderText, { color: theme.colors.text }]}>
+            Preferences
+          </Heading3>
+        </View>
+
+        {/* Notification Preferences Card */}
         <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>Notification Preferences</Heading3>
-          <Row style={styles.detailRow}>
-            <BodyText>Promotional Emails</BodyText>
+          <View style={styles.settingItem}>
+            <View style={styles.settingLeft}>
+              <Icon name="notifications" size={22} color={theme.colors.primary} />
+              <BodyText style={[styles.settingLabel, { color: theme.colors.text }]}>
+                Promotional Emails
+              </BodyText>
+            </View>
             <Switch
               value={profile.notificationPreferences.promotionalEmails}
               onValueChange={value => handleNotificationChange('promotionalEmails', value)}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-              thumbColor={'#f4f3f4'}
+              trackColor={{ false: '#d0d0d0', true: theme.colors.primary + '80' }}
+              thumbColor={profile.notificationPreferences.promotionalEmails ? theme.colors.primary : '#f4f3f4'}
             />
-          </Row>
-          <Row style={[styles.detailRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
-            <BodyText>Order Updates</BodyText>
+          </View>
+
+          <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>
+            <View style={styles.settingLeft}>
+              <Icon name="mail" size={22} color={theme.colors.primary} />
+              <BodyText style={[styles.settingLabel, { color: theme.colors.text }]}>
+                Order Updates
+              </BodyText>
+            </View>
             <Switch
               value={profile.notificationPreferences.orderUpdates}
               onValueChange={value => handleNotificationChange('orderUpdates', value)}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-              thumbColor={'#f4f3f4'}
+              trackColor={{ false: '#d0d0d0', true: theme.colors.primary + '80' }}
+              thumbColor={profile.notificationPreferences.orderUpdates ? theme.colors.primary : '#f4f3f4'}
             />
-          </Row>
+          </View>
         </Card>
 
         {/* App Theme Card */}
         <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>App Theme</Heading3>
-          <BodyText style={styles.cardDescription}>Choose your preferred app appearance</BodyText>
+          <View style={styles.settingHeaderRow}>
+            <Icon name="color-palette" size={22} color={theme.colors.primary} />
+            <BodyText style={[styles.settingHeaderLabel, { color: theme.colors.text }]}>
+              App Theme
+            </BodyText>
+          </View>
           <View style={styles.themeContainer}>
             <TouchableOpacity
-              style={[styles.themeButton, themeMode === 'light' && styles.themeButtonActive]}
+              style={[
+                styles.themeButton,
+                themeMode === 'light' && [styles.themeButtonActive, { backgroundColor: theme.colors.primary }],
+                { borderColor: themeMode === 'light' ? theme.colors.primary : '#ddd' }
+              ]}
               onPress={() => setThemeMode('light')}
             >
+              <Icon
+                name="sunny"
+                size={20}
+                color={themeMode === 'light' ? '#fff' : '#666'}
+              />
               <Text
                 style={[
                   styles.themeButtonText,
                   themeMode === 'light' && styles.themeButtonTextActive,
+                  { color: themeMode === 'light' ? '#fff' : theme.colors.text }
                 ]}
               >
                 Light
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.themeButton, themeMode === 'dark' && styles.themeButtonActive]}
+              style={[
+                styles.themeButton,
+                themeMode === 'dark' && [styles.themeButtonActive, { backgroundColor: theme.colors.primary }],
+                { borderColor: themeMode === 'dark' ? theme.colors.primary : '#ddd' }
+              ]}
               onPress={() => setThemeMode('dark')}
             >
+              <Icon
+                name="moon"
+                size={20}
+                color={themeMode === 'dark' ? '#fff' : '#666'}
+              />
               <Text
                 style={[
                   styles.themeButtonText,
                   themeMode === 'dark' && styles.themeButtonTextActive,
+                  { color: themeMode === 'dark' ? '#fff' : theme.colors.text }
                 ]}
               >
                 Dark
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.themeButton, themeMode === 'system' && styles.themeButtonActive]}
+              style={[
+                styles.themeButton,
+                themeMode === 'system' && [styles.themeButtonActive, { backgroundColor: theme.colors.primary }],
+                { borderColor: themeMode === 'system' ? theme.colors.primary : '#ddd' }
+              ]}
               onPress={() => setThemeMode('system')}
             >
+              <Icon
+                name="phone-portrait"
+                size={20}
+                color={themeMode === 'system' ? '#fff' : '#666'}
+              />
               <Text
                 style={[
                   styles.themeButtonText,
                   themeMode === 'system' && styles.themeButtonTextActive,
+                  { color: themeMode === 'system' ? '#fff' : theme.colors.text }
                 ]}
               >
-                System
+                Auto
               </Text>
             </TouchableOpacity>
           </View>
         </Card>
 
-        {/* --- ADD THIS NEW CARD --- */}
+        {/* Language Card */}
         <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>Language</Heading3>
-          <Row style={{ justifyContent: 'space-around' }}>
-            {/* English Button */}
+          <View style={styles.settingHeaderRow}>
+            <Icon name="language" size={22} color={theme.colors.primary} />
+            <BodyText style={[styles.settingHeaderLabel, { color: theme.colors.text }]}>
+              Language
+            </BodyText>
+          </View>
+          <View style={styles.languageContainer}>
             <TouchableOpacity
               style={[
-                styles.themeButton,
-                {
-                  backgroundColor:
-                    profile.language === 'en' ? theme.colors.primary : theme.colors.background,
-                  borderColor: theme.colors.primary,
-                },
+                styles.languageButton,
+                profile.language === 'en' && [styles.languageButtonActive, { backgroundColor: theme.colors.primary }],
+                { borderColor: profile.language === 'en' ? theme.colors.primary : '#ddd' }
               ]}
               onPress={() => handleLanguageChange('en')}
             >
-              <BodyText
-                style={{
-                  color: profile.language === 'en' ? '#fff' : theme.colors.primary,
-                }}
-              >
+              <BodyText style={[
+                styles.languageButtonText,
+                { color: profile.language === 'en' ? '#fff' : theme.colors.text }
+              ]}>
                 English
               </BodyText>
             </TouchableOpacity>
 
-            {/* Hindi Button */}
             <TouchableOpacity
               style={[
-                styles.themeButton,
-                {
-                  backgroundColor:
-                    profile.language === 'hi' ? theme.colors.primary : theme.colors.background,
-                  borderColor: theme.colors.primary,
-                },
+                styles.languageButton,
+                profile.language === 'hi' && [styles.languageButtonActive, { backgroundColor: theme.colors.primary }],
+                { borderColor: profile.language === 'hi' ? theme.colors.primary : '#ddd' }
               ]}
               onPress={() => handleLanguageChange('hi')}
             >
-              <BodyText
-                style={{
-                  color: profile.language === 'hi' ? '#fff' : theme.colors.primary,
-                }}
-              >
-                हिन्दी (Mock)
+              <BodyText style={[
+                styles.languageButtonText,
+                { color: profile.language === 'hi' ? '#fff' : theme.colors.text }
+              ]}>
+                हिन्दी
               </BodyText>
             </TouchableOpacity>
-          </Row>
+          </View>
         </Card>
 
-        {/* --- ADD THIS NEW CARD --- */}
+        {/* Accessibility Card */}
         <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>Accessibility</Heading3>
-          <Row style={[styles.detailRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
-            <BodyText>Reduce Motion</BodyText>
+          <View style={[styles.settingItem, { borderBottomWidth: 0 }]}>
+            <View style={styles.settingLeft}>
+              <Icon name="accessibility" size={22} color={theme.colors.primary} />
+              <BodyText style={[styles.settingLabel, { color: theme.colors.text }]}>
+                Reduce Motion
+              </BodyText>
+            </View>
             <Switch
               value={profile.accessibilityPreferences.reduceMotion}
               onValueChange={value => handleAccessibilityChange('reduceMotion', value)}
-              trackColor={{ false: '#767577', true: theme.colors.primary }}
-              thumbColor={'#f4f3f4'}
+              trackColor={{ false: '#d0d0d0', true: theme.colors.primary + '80' }}
+              thumbColor={profile.accessibilityPreferences.reduceMotion ? theme.colors.primary : '#f4f3f4'}
             />
-          </Row>
+          </View>
         </Card>
 
-        {/* Security Card */}
+        {/* More Section */}
+        <View style={styles.sectionHeader}>
+          <Heading3 style={[styles.sectionHeaderText, { color: theme.colors.text }]}>
+            More
+          </Heading3>
+        </View>
+        {/* More Section */}
+        <View style={styles.sectionHeader}>
+          <Heading3 style={[styles.sectionHeaderText, { color: theme.colors.text }]}>
+            More
+          </Heading3>
+        </View>
+
+        {/* Referral Program Card */}
         <Card style={styles.card}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <Heading3>Security</Heading3>
-            <AnimatedButton
-              title="Manage 2FA"
-              onPress={() => navigation.navigate('Security')}
-              style={{ paddingHorizontal: 16, paddingVertical: 6 }}
-              textStyle={{ fontSize: 14 }}
-            />
-          </Row>
+          <View style={styles.referralCard}>
+            <View style={styles.referralLeft}>
+              <Icon name="gift" size={24} color={theme.colors.primary} />
+              <View style={styles.referralInfo}>
+                <BodyText style={[styles.referralTitle, { color: theme.colors.text }]}>
+                  Referral Program
+                </BodyText>
+                <BodyText style={[styles.referralSubtitle, { color: theme.colors.textSecondary }]}>
+                  Your code: <Text style={[styles.referralCode, { color: theme.colors.primary }]}>{profile.referralCode}</Text>
+                </BodyText>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={[styles.iconButton, { backgroundColor: theme.colors.primary }]}
+              onPress={handleShareReferral}
+              activeOpacity={0.7}
+            >
+              <Icon name="share-social" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
         </Card>
 
-        {/* --- ADD THIS NEW CARD --- */}
+        {/* Account Actions */}
         <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>Referral Program</Heading3>
-          <BodyText style={{ marginBottom: 12 }}>
-            Share your code with friends!
-          </BodyText>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <View
-              style={[
-                styles.referralCodeBox,
-                { backgroundColor: theme.colors.background },
-              ]}>
-              <BodyText style={styles.referralCodeText}>
-                {profile.referralCode}
+          <TouchableOpacity
+            style={styles.actionItem}
+            onPress={handleExportData}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionLeft}>
+              <Icon name="download" size={22} color={theme.colors.primary} />
+              <BodyText style={[styles.actionLabel, { color: theme.colors.text }]}>
+                Export My Data
               </BodyText>
             </View>
-            <AnimatedButton
-              title="Share"
-              onPress={handleShareReferral}
-              style={{ paddingHorizontal: 16 }}
-            />
-          </Row>
+            <Icon name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionItem, { borderBottomWidth: 0 }]}
+            onPress={handleSignOut}
+            activeOpacity={0.7}
+          >
+            <View style={styles.actionLeft}>
+              <Icon name="log-out" size={22} color="#FF5722" />
+              <BodyText style={[styles.actionLabel, { color: '#FF5722' }]}>
+                Sign Out
+              </BodyText>
+            </View>
+            <Icon name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
         </Card>
 
-        {/* Settings Card */}
-        <Card style={styles.card}>
-          <Heading3 style={styles.cardTitle}>Settings</Heading3>
-          <AnimatedButton
-            title="Sign Out"
-            onPress={handleSignOut}
-            style={{ backgroundColor: theme.colors.error }}
-          />
-
-          {/* --- ADD THIS NEW BUTTON --- */}
-          <AnimatedButton
-            title="Export My Data"
-            onPress={handleExportData}
-            style={{
-              marginTop: 12,
-              backgroundColor: theme.colors.textSecondary, // A neutral color
-            }}
-          />
-
-          {/* --- (Your existing "Delete Account" button) --- */}
-          <AnimatedButton
-            title="Delete Account"
+        {/* Danger Zone */}
+        <Card style={[styles.card, styles.dangerCard]}>
+          <TouchableOpacity
+            style={[styles.actionItem, { borderBottomWidth: 0 }]}
             onPress={handleDeleteAccount}
-            loading={isDeleting}
+            activeOpacity={0.7}
             disabled={isDeleting}
-            style={{
-              marginTop: 12,
-              backgroundColor: theme.colors.error, // Keep it red
-              opacity: 0.8, // Make it slightly less prominent
-            }}
-          />
+          >
+            <View style={styles.actionLeft}>
+              <Icon name="trash" size={22} color="#D32F2F" />
+              <BodyText style={[styles.actionLabel, { color: '#D32F2F' }]}>
+                {isDeleting ? 'Deleting Account...' : 'Delete Account'}
+              </BodyText>
+            </View>
+            {isDeleting ? (
+              <Spinner />
+            ) : (
+              <Icon name="chevron-forward" size={20} color="#D32F2F" />
+            )}
+          </TouchableOpacity>
         </Card>
       </Column>
     );
@@ -578,9 +838,6 @@ export const ProfileScreen = () => {
 
   return (
     <SafeLayout edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={styles.headerContainer}>
-        <Heading1 style={[styles.headerTitle, { color: theme.colors.text }]}>My Profile</Heading1>
-      </View>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -596,139 +853,285 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 32,
-    fontWeight: '700',
-  },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
-  column: {
-    // Padding removed to avoid double padding with ScrollView
-  },
-  card: {
-    marginVertical: 8,
-    padding: 20,
-    borderRadius: 20,
-  },
-  cardTitle: {
+  
+  // Profile Header Card Styles
+  profileHeaderCard: {
     marginBottom: 16,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  detailRow: {
-    justifyContent: 'space-between',
+    padding: 24,
+    borderRadius: 20,
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
   },
-  valueText: {
-    fontWeight: '600',
-    color: '#555',
-    fontSize: 15,
-  },
-
-  // Avatar Section
   avatarSection: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   avatarWrapper: {
     position: 'relative',
-    marginBottom: 12,
   },
   avatar: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#eee',
-    borderWidth: 3,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#f0f0f0',
+    borderWidth: 4,
     borderColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
   },
   editAvatarBadge: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
     borderColor: '#fff',
+    elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
-    elevation: 4,
   },
-  changePhotoText: {
-    textAlign: 'center',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  cardDescription: {
+  profileNameSection: {
+    alignItems: 'center',
     marginBottom: 16,
-    color: '#666',
   },
-  themeContainer: {
+  profileName: {
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  profilePhone: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  editProfileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    borderRadius: 20,
+    gap: 6,
+  },
+  editProfileText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  // Quick Actions Grid
+  quickActionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 16,
+    gap: 12,
+  },
+  quickActionCard: {
+    flex: 1,
+    minWidth: '47%',
+    maxWidth: '48%',
+    padding: 20,
+    borderRadius: 16,
+    alignItems: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+  quickActionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  quickActionText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  // Section Headers
+  sectionHeader: {
+    paddingHorizontal: 4,
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  sectionHeaderText: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  // Card Styles
+  card: {
+    marginBottom: 12,
+    padding: 16,
+    borderRadius: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+  },
+
+  // Setting Items
+  settingItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  settingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  settingLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  settingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 10,
+  },
+  settingHeaderLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  // Theme Styles
+  themeContainer: {
+    flexDirection: 'row',
+    gap: 10,
   },
   themeButton: {
+    flex: 1,
+    flexDirection: 'column',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 2,
+    backgroundColor: '#fafafa',
+    gap: 6,
+  },
+  themeButtonActive: {
+    borderWidth: 2,
+  },
+  themeButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  themeButtonTextActive: {
+    fontWeight: '700',
+  },
+
+  // Language Styles
+  languageContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  languageButton: {
     flex: 1,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#ddd',
-    backgroundColor: '#f9f9f9',
     alignItems: 'center',
+    backgroundColor: '#fafafa',
   },
-  themeButtonActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+  languageButtonActive: {
+    borderWidth: 2,
   },
-  themeButtonText: {
-    fontSize: 14,
+  languageButtonText: {
+    fontSize: 15,
     fontWeight: '600',
-    color: '#333',
-  },
-  themeButtonTextActive: {
-    color: '#fff',
-    fontWeight: '700',
   },
 
-  // Referral Section
-  referralCodeBox: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#ccc',
-    marginRight: 12,
+  // Referral Styles
+  referralCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  referralCodeText: {
-    fontSize: 16,
+  referralLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  referralInfo: {
+    flex: 1,
+  },
+  referralTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  referralSubtitle: {
+    fontSize: 13,
+  },
+  referralCode: {
     fontWeight: '700',
-    letterSpacing: 2,
-    textAlign: 'center',
+    letterSpacing: 1,
+  },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+
+  // Action Items
+  actionItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  actionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  actionLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  // Danger Zone
+  dangerCard: {
+    borderWidth: 1,
+    borderColor: '#FFEBEE',
+    backgroundColor: '#FFEBEE',
   },
 });
 

@@ -13,6 +13,7 @@ import {
   Modal,
   View,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -22,6 +23,7 @@ import { OtpInput } from 'react-native-otp-entry';
 import { useAppDispatch, useAuth } from '../../hooks/redux';
 // Correctly import the thunks from your authSlice
 import { confirmOtp, authenticateWithPhone, clearError } from '../../store/slices/authSlice';
+import { useUpdateUserProfileMutation } from '../../store/apiSlice';
 
 import { Layout, Column, Row, Card, Center } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -47,8 +49,12 @@ const OtpVerificationScreen: React.FC = () => {
   const [canResend, setCanResend] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false); // Local loading state for verification
   const [lastVerificationTime, setLastVerificationTime] = useState(0); // Prevent rapid successive calls
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [otpKey, setOtpKey] = useState(0); // Key to reset OTP input
+  const [isTotpChallenge, setIsTotpChallenge] = useState(false); // Track if we're in TOTP challenge
+  const [challengeMessage, setChallengeMessage] = useState(''); // Message from auth challenge
+  const [referralCode, setReferralCode] = useState(''); // Referral code for new users
+  const [isPostConfirmationSignIn, setIsPostConfirmationSignIn] = useState(false); // Track post-confirmation manual sign-in
+  const [updateUserProfile] = useUpdateUserProfileMutation();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -75,12 +81,11 @@ const OtpVerificationScreen: React.FC = () => {
 
   // Effect to navigate away upon successful login
   useEffect(() => {
+    // Navigate when authenticated
     if (isAuthenticated) {
       // Reset verification state
       verificationInProgress.current = false;
       setIsVerifying(false);
-      // Let AppNavigator handle the transition to main app
-      // This will automatically redirect to MainApp based on auth state
       console.log('✅ Authentication successful, AppNavigator will handle redirect');
     }
   }, [isAuthenticated]);
@@ -133,10 +138,10 @@ const OtpVerificationScreen: React.FC = () => {
       // Use the flow type from navigation params, but default to CONFIRMATION_REQUIRED for safety
       // The flow type should be determined by the authentication helpers, not hardcoded
       const authFlowType =
-        flowType === 'CUSTOM_CHALLENGE' ? 'CUSTOM_CHALLENGE' : 'CONFIRMATION_REQUIRED';
+        flowType === 'CUSTOM_CHALLENGE' || isTotpChallenge ? 'CUSTOM_CHALLENGE' : 'CONFIRMATION_REQUIRED';
 
       // Use the 'confirmOtp' thunk from your authSlice with the correct flow type
-      await dispatch(
+      const resultAction = await dispatch(
         confirmOtp({
           code,
           phoneNumber: formattedPhone,
@@ -144,11 +149,80 @@ const OtpVerificationScreen: React.FC = () => {
         })
       ).unwrap();
 
-      // If confirmation was successful, show success modal for CONFIRMATION_REQUIRED flow
-      if (authFlowType === 'CONFIRMATION_REQUIRED') {
-        setShowSuccessModal(true);
-        // The sign-in OTP will be handled after modal dismissal
+      console.log('OTP confirmation result:', resultAction);
+      console.log('Auth flow type:', authFlowType);
+      console.log('Is TOTP challenge:', isTotpChallenge);
+      console.log('Is post-confirmation sign-in:', isPostConfirmationSignIn);
+
+      // If autoSignIn succeeded after confirmation, save referral code if provided
+      if (authFlowType === 'CONFIRMATION_REQUIRED' && resultAction?.result?.flow === 'SIGNED_IN') {
+        console.log('✅ Auto sign-in succeeded after confirmation');
+        // Save referral code if entered
+        if (referralCode.trim() && resultAction.tokens?.idToken) {
+          try {
+            await updateUserProfile({
+              id: resultAction.user.id,
+              referred_by: referralCode.trim().toUpperCase(),
+              token: resultAction.tokens.idToken,
+            }).unwrap();
+            console.log('✅ Referral code saved:', referralCode);
+          } catch (error) {
+            console.error('❌ Failed to save referral code:', error);
+          }
+        }
+        return;
       }
+
+      // Check if the result indicates we need TOTP (not SMS OTP)
+      if (resultAction?.result?.flow === 'CUSTOM_CHALLENGE' && !isTotpChallenge) {
+        const message = resultAction.result.message || '';
+        
+        // Only treat as TOTP if message mentions authenticator
+        if (message.toLowerCase().includes('authenticator') || message.toLowerCase().includes('totp')) {
+          console.log('TOTP challenge required:', message);
+          setIsTotpChallenge(true);
+          setChallengeMessage(message || 'Enter code from authenticator app');
+          setOtp('');
+          setOtpKey(otpKey + 1);
+          return; // Stay on screen for TOTP entry
+        }
+        
+        // If this is post-confirmation sign-in (fallback manual flow), clear OTP and wait for user to enter it
+        if (authFlowType === 'CONFIRMATION_REQUIRED') {
+          console.log('⚠️ Auto sign-in failed, manual sign-in OTP sent, switching to CUSTOM_CHALLENGE flow');
+          setIsPostConfirmationSignIn(true);
+          setOtp('');
+          setOtpKey(otpKey + 1);
+          // CRITICAL: Change flow type to CUSTOM_CHALLENGE so next OTP uses verifyOTP instead of confirmUser
+          navigation.setParams({ flowType: 'CUSTOM_CHALLENGE' });
+          return; // Wait for user to enter the sign-in OTP
+        }
+        
+        // Otherwise it's a regular login SMS OTP
+        console.log('Login SMS OTP required (not TOTP), message:', message);
+      }
+
+      // If we just completed post-confirmation sign-in (fallback manual flow), save referral code
+      if (isPostConfirmationSignIn && resultAction?.result?.flow === 'SIGNED_IN') {
+        console.log('✅ Post-confirmation manual sign-in complete');
+        // Save referral code if entered
+        if (referralCode.trim() && resultAction.tokens?.idToken) {
+          try {
+            await updateUserProfile({
+              id: resultAction.user.id,
+              referred_by: referralCode.trim().toUpperCase(),
+              token: resultAction.tokens.idToken,
+            }).unwrap();
+            console.log('✅ Referral code saved:', referralCode);
+          } catch (error) {
+            console.error('❌ Failed to save referral code:', error);
+          }
+        }
+        return;
+      }
+      
+      // If we completed TOTP challenge or regular login, user will be signed in and redirected automatically
+      console.log('OTP verification completed');
     } catch (err: any) {
       console.error('OTP verification failed:', err);
       setOtp(''); // Clear input on error
@@ -232,19 +306,23 @@ const OtpVerificationScreen: React.FC = () => {
                   style={styles.subtitle}
                   align="center"
                 >
-                  Enter the 6-digit code sent to
+                  {isTotpChallenge
+                    ? challengeMessage || 'Enter the 6-digit code from your authenticator app'
+                    : 'Enter the 6-digit code sent to'}
                 </EnhancedTypography>
-                <Card
-                  onPress={() => navigation.goBack()}
-                  style={[styles.phoneDisplay, { backgroundColor: theme.colors.surface }]}
-                >
-                  <Row align="center" gap="sm" justify="center">
-                    <EnhancedTypography variant="h4" color="primary" weight="semibold">
-                      {formattedPhone}
-                    </EnhancedTypography>
-                    <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
-                  </Row>
-                </Card>
+                {!isTotpChallenge && (
+                  <Card
+                    onPress={() => navigation.goBack()}
+                    style={[styles.phoneDisplay, { backgroundColor: theme.colors.surface }]}
+                  >
+                    <Row align="center" gap="sm" justify="center">
+                      <EnhancedTypography variant="h4" color="primary" weight="semibold">
+                        {formattedPhone}
+                      </EnhancedTypography>
+                      <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
+                    </Row>
+                  </Card>
+                )}
               </Center>
 
               <Card
@@ -266,8 +344,34 @@ const OtpVerificationScreen: React.FC = () => {
                     align="center"
                     weight="semibold"
                   >
-                    Enter Verification Code
+                    {isTotpChallenge ? 'Enter Authenticator Code' : 'Enter Verification Code'}
                   </EnhancedTypography>
+
+                  {/* Referral code input for new/unconfirmed users */}
+                  {(flowType === 'CONFIRMATION_REQUIRED' || flowType === 'NEW_USER') && (
+                    <Column gap="sm" style={{ width: '100%', marginBottom: 16 }}>
+                      <EnhancedTypography variant="body2" color="textSecondary" align="center">
+                        Have a referral code? (Optional)
+                      </EnhancedTypography>
+                      <TextInput
+                        value={referralCode}
+                        onChangeText={setReferralCode}
+                        placeholder="Enter referral code"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        autoCapitalize="characters"
+                        maxLength={20}
+                        style={[
+                          styles.referralInput,
+                          {
+                            backgroundColor: theme.colors.background,
+                            borderColor: theme.colors.border,
+                            color: theme.colors.text,
+                          },
+                        ]}
+                      />
+                    </Column>
+                  )}
+
                   <Center>
                     <OtpInput
                       numberOfDigits={6}
@@ -276,7 +380,7 @@ const OtpVerificationScreen: React.FC = () => {
                       onFilled={handleConfirmOtp}
                       disabled={isVerifying || isLoading}
                       key={otpKey}
-                      autoFocus
+                      autoFocus={flowType !== 'CONFIRMATION_REQUIRED' && flowType !== 'NEW_USER'}
                       theme={{
                         pinCodeContainerStyle: {
                           ...styles.pinCodeContainer,
@@ -296,18 +400,19 @@ const OtpVerificationScreen: React.FC = () => {
                     </Center>
                   )}
 
-                  <Center style={styles.resendCenter}>
-                    {canResend ? (
-                      <TouchableOpacity 
-                        onPress={handleResendCode}
-                        disabled={isVerifying || isLoading || resendInProgress.current}
-                        style={[styles.resendButton, { opacity: (isVerifying || isLoading) ? 0.5 : 1 }]}
-                      >
-                        <Row align="center" gap="xs" justify="center">
-                          <Ionicons name="refresh-outline" size={18} color={theme.colors.primary} />
-                          <EnhancedTypography variant="body2" color="primary" weight="semibold">
-                            Resend Code
-                          </EnhancedTypography>
+                  {!isTotpChallenge && (
+                    <Center style={styles.resendCenter}>
+                      {canResend ? (
+                        <TouchableOpacity 
+                          onPress={handleResendCode}
+                          disabled={isVerifying || isLoading || resendInProgress.current}
+                          style={[styles.resendButton, { opacity: (isVerifying || isLoading) ? 0.5 : 1 }]}
+                        >
+                          <Row align="center" gap="xs" justify="center">
+                            <Ionicons name="refresh-outline" size={18} color={theme.colors.primary} />
+                            <EnhancedTypography variant="body2" color="primary" weight="semibold">
+                              Resend Code
+                            </EnhancedTypography>
                         </Row>
                       </TouchableOpacity>
                     ) : (
@@ -318,42 +423,13 @@ const OtpVerificationScreen: React.FC = () => {
                         </EnhancedTypography>
                       </Row>
                     )}
-                  </Center>
+                    </Center>
+                  )}
                 </Column>
               </Card>
             </Layout>
           </Animated.View>
         </ScrollView>
-
-        <Modal visible={showSuccessModal} transparent animationType="fade">
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
-              <View style={[styles.successIconContainer, { backgroundColor: theme.colors.success + '20' }]}>
-                <Ionicons name="checkmark-circle" size={64} color={theme.colors.success} />
-              </View>
-              <EnhancedTypography variant="h3" style={styles.modalTitle}>
-                Success!
-              </EnhancedTypography>
-              <EnhancedTypography variant="body1" style={styles.modalMessage} color="textSecondary" align="center">
-                Account confirmed successfully! Please enter the sign-in verification code sent to
-                your phone.
-              </EnhancedTypography>
-              <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: theme.colors.primary }]}
-                onPress={() => {
-                  setShowSuccessModal(false);
-                  setOtp('');
-                  setOtpKey(otpKey + 1);
-                  navigation.setParams({ flowType: 'CUSTOM_CHALLENGE' });
-                }}
-              >
-                <EnhancedTypography variant="body2" color="white" style={styles.modalButtonText}>
-                  Continue
-                </EnhancedTypography>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
       </KeyboardAvoidingView>
     </PageTransition>
   );
@@ -417,8 +493,16 @@ const styles = StyleSheet.create({
   pinCodeText: {
     fontSize: 20,
     fontWeight: '700',
-  },
-  loadingCenter: { marginVertical: 12 },
+  },  referralInput: {
+    width: '100%',
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },  loadingCenter: { marginVertical: 12 },
   resendCenter: { marginTop: 24 },
   resendButton: {
     paddingHorizontal: 24,
@@ -478,6 +562,23 @@ const styles = StyleSheet.create({
   modalButtonText: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  referralContainer: {
+    width: '100%',
+    marginBottom: 16,
+  },
+  referralLabel: {
+    marginBottom: 8,
+  },
+  referralInput: {
+    width: '100%',
+    height: 50,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
 

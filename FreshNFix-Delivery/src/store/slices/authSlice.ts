@@ -60,7 +60,8 @@ const mapCognitoToAuthUser = (cognitoUser: any, attributes?: any): AuthUser => {
   const phoneNumber = attributesObj?.phone_number
     ? parsePhoneString(attributesObj.phone_number)
     : null;
-  console.log('mapCognitoToAuthUser - phoneNumber:', phoneNumber);
+  console.log('mapCognitoToAuthUser - phone_number from attributes:', attributesObj?.phone_number);
+  console.log('mapCognitoToAuthUser - parsed phoneNumber:', phoneNumber);
 
   const user: AuthUser = {
     id: attributesObj?.sub || cognitoUser.username,
@@ -71,8 +72,9 @@ const mapCognitoToAuthUser = (cognitoUser: any, attributes?: any): AuthUser => {
   };
   if (phoneNumber) user.phoneNumber = phoneNumber;
   if (attributesObj?.name) user.name = attributesObj.name;
+  if (attributesObj?.['custom:role']) user.role = attributesObj['custom:role'];
 
-  console.log('mapCognitoToAuthUser - final user:', user);
+  console.log('mapCognitoToAuthUser - final user:', JSON.stringify(user, null, 2));
   return user;
 };
 
@@ -133,7 +135,7 @@ export const confirmOtp = createAsyncThunk(
         let userAttributes = {};
         try {
           userAttributes = await fetchUserAttributes();
-          console.log('confirmOtp - userAttributes:', userAttributes);
+          console.log('confirmOtp - userAttributes:', JSON.stringify(userAttributes, null, 2));
         } catch (error) {
           console.error('confirmOtp - failed to fetch user attributes:', error);
         }
@@ -234,6 +236,16 @@ const authSlice = createSlice({
       }
       // Set otpSent based on step
       state.phoneAuth.otpSent = step === 'ENTER_OTP' || step === 'VERIFY_PHONE';
+    },
+    setUserRole: (state, action) => {
+      // Update user role from Staff table
+      if (state.user) {
+        state.user.role = action.payload.role;
+        // Optionally store isActive status
+        if (action.payload.isActive !== undefined) {
+          state.user.isActive = action.payload.isActive;
+        }
+      }
     },
   },
   extraReducers: builder => {
@@ -341,6 +353,8 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, resetAuth, setInitializationComplete, setAuthStep } = authSlice.actions;
+export const selectUserId = (state: any) => state.auth.user?.id;
+
+export const { clearError, resetAuth, setInitializationComplete, setAuthStep, setUserRole } = authSlice.actions;
 
 export default authSlice.reducer;

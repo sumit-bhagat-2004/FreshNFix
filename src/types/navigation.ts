@@ -21,6 +21,19 @@ export type RootStackParamList = {
 
   // NEW: Add BarcodeScannerScreen
   BarcodeScanner: undefined;
+  
+  // Help & Support Screen
+  HelpSupport: undefined;
+  
+  // Support Tickets Screen
+  SupportTickets: undefined;
+  
+  // Profile related screens
+  EditProfile: undefined;
+  AddressManagement: undefined;
+  PaymentManagement: undefined;
+  Security: undefined;
+  OrderTracking: undefined;
 };
 
 // Main tab navigation

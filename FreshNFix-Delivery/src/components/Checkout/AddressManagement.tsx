@@ -8,6 +8,10 @@ import { Layout, Row, Card, Spacer, Center } from '../Layout/Layout';
 import { Heading2, BodyText, Typography } from '../Typography/Typography';
 import AnimatedButton from '../Button/AnimatedButton';
 import { selectCurrentCart } from '../../store/slices/cartSlice';
+import { useGetProfileQuery } from '../../store/apiSlice';
+import { useNavigation } from '@react-navigation/native';
+import { Spinner } from '../Loading/LoadingComponents';
+import { useTheme } from '../../contexts/ThemeContext';
 
 /**
  * AddressManagement
@@ -18,42 +22,16 @@ import { selectCurrentCart } from '../../store/slices/cartSlice';
 export const AddressManagement: React.FC = () => {
   const dispatch = useAppDispatch();
   const currentUser = useAuthUser();
+  const navigation = useNavigation();
+  const { theme } = useTheme();
 
-  // Get addresses from the logged-in user's state
-  // For now, we'll use mock addresses since user addresses might not be loaded yet
-  const userAddresses: Address[] = [
-    {
-      id: '1',
-      userId: currentUser?.id || '',
-      type: 'home',
-      label: 'Home',
-      streetAddress: '123 Main Street',
-      apartment: 'Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      postalCode: '10001',
-      country: 'USA',
-      isDefault: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      isVerified: true,
-    },
-    {
-      id: '2',
-      userId: currentUser?.id || '',
-      type: 'work',
-      label: 'Work',
-      streetAddress: '456 Business Ave',
-      city: 'New York',
-      state: 'NY',
-      postalCode: '10002',
-      country: 'USA',
-      isDefault: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      isVerified: true,
-    },
-  ];
+  // Fetch user profile to get real addresses
+  const { data: profile, isLoading, isError } = useGetProfileQuery(currentUser?.id!, {
+    skip: !currentUser?.id,
+  });
+
+  // Get addresses from the user profile API
+  const userAddresses: Address[] = profile?.addresses || [];
 
   // Get the already selected address from the cart, if it exists
   const selectedAddress = useAppSelector(selectCurrentCart)?.deliveryAddress;
@@ -81,30 +59,91 @@ export const AddressManagement: React.FC = () => {
 
     return (
       <TouchableOpacity onPress={() => setLocallySelectedAddress(item)}>
-        <Card style={isSelected ? styles.selectedCard : styles.unselectedCard}>
+        <Card 
+          style={[
+            isSelected 
+              ? { 
+                  marginBottom: 12, 
+                  borderWidth: 2, 
+                  borderColor: theme.colors.primary,
+                  backgroundColor: theme.colors.primaryMuted 
+                }
+              : { 
+                  marginBottom: 12, 
+                  borderWidth: 2, 
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface 
+                }
+          ]}
+        >
           <Layout padding="md">
             <Row justify="space-between" align="center">
-              <Typography variant="h6">{item.label || item.type}</Typography>
+              <Typography variant="h6" style={{ color: theme.colors.text }}>
+                {item.label || item.name || item.type}
+              </Typography>
               {isSelected && (
-                <Typography variant="caption" color="primary">
+                <Typography variant="caption" weight="bold" style={{ color: theme.colors.primary }}>
                   SELECTED
                 </Typography>
               )}
             </Row>
             <Spacer size="xs" />
-            <BodyText>
-              {item.streetAddress}
+            <BodyText style={{ color: theme.colors.text }}>
+              {item.streetAddress || item.street || 'No street address'}
               {item.apartment && `, ${item.apartment}`}
             </BodyText>
-            <BodyText>
-              {item.city}, {item.state} - {item.postalCode}
+            <BodyText style={{ color: theme.colors.text }}>
+              {item.city || 'City'}
+              {item.state && `, ${item.state}`}
+              {item.postalCode && ` - ${item.postalCode}`}
             </BodyText>
-            <BodyText>{item.country}</BodyText>
+            {item.country && (
+              <BodyText style={{ color: theme.colors.text }}>{item.country}</BodyText>
+            )}
+            {(item.contactName || item.contactPhone || item.phone) && (
+              <BodyText style={{ color: theme.colors.textSecondary, marginTop: 4 }}>
+                {item.contactName && `Contact: ${item.contactName}`}
+                {(item.contactPhone || item.phone) && ` • ${item.contactPhone || item.phone}`}
+              </BodyText>
+            )}
+            {item.deliveryInstructions && (
+              <BodyText style={{ color: theme.colors.textSecondary, marginTop: 4, fontStyle: 'italic' }}>
+                Note: {item.deliveryInstructions}
+              </BodyText>
+            )}
           </Layout>
         </Card>
       </TouchableOpacity>
     );
   };
+
+  const handleAddNewAddress = (): void => {
+    navigation.navigate('AddressManagement');
+  };
+
+  if (isLoading) {
+    return (
+      <Layout padding="lg" style={styles.container}>
+        <Heading2 style={styles.heading}>Step 1: Select Delivery Address</Heading2>
+        <Center style={{ flex: 1 }}>
+          <Spinner size="large" />
+          <BodyText style={{ marginTop: 16 }}>Loading your addresses...</BodyText>
+        </Center>
+      </Layout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Layout padding="lg" style={styles.container}>
+        <Heading2 style={styles.heading}>Step 1: Select Delivery Address</Heading2>
+        <Center style={{ flex: 1 }}>
+          <BodyText color="error">Failed to load addresses.</BodyText>
+          <AnimatedButton title="Add New Address" onPress={handleAddNewAddress} style={{ marginTop: 16 }} />
+        </Center>
+      </Layout>
+    );
+  }
 
   return (
     <Layout padding="lg" style={styles.container}>
@@ -117,7 +156,7 @@ export const AddressManagement: React.FC = () => {
         ListEmptyComponent={
           <Center style={styles.emptyContainer}>
             <BodyText color="textSecondary">You have no saved addresses.</BodyText>
-            {/* We can add an 'Add Address' button here later */}
+            <AnimatedButton title="Add New Address" onPress={handleAddNewAddress} style={{ marginTop: 16 }} />
           </Center>
         }
         contentContainerStyle={styles.listContent}
@@ -125,10 +164,19 @@ export const AddressManagement: React.FC = () => {
 
       <Spacer />
 
+      {userAddresses.length > 0 && (
+        <AnimatedButton
+          title="Add New Address"
+          onPress={handleAddNewAddress}
+          variant="outline"
+          style={{ marginBottom: 12 }}
+        />
+      )}
+
       <AnimatedButton
         title="Continue to Review"
         onPress={handleConfirmAddress}
-        disabled={!locallySelectedAddress || userAddresses.length === 0}
+        disabled={!locallySelectedAddress}
       />
     </Layout>
   );
@@ -140,18 +188,6 @@ const styles = StyleSheet.create({
   },
   heading: {
     marginBottom: 16,
-  },
-  selectedCard: {
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: '#007AFF', // primary color
-    backgroundColor: '#E3F2FD', // primaryMuted
-  },
-  unselectedCard: {
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: '#E0E0E0', // border color
-    backgroundColor: '#FFFFFF', // surface
   },
   emptyContainer: {
     padding: 32,

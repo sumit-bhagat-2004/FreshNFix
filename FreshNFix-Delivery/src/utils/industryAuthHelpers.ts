@@ -11,6 +11,7 @@ import {
   resendSignUpCode,
   getCurrentUser,
   fetchAuthSession,
+  autoSignIn,
 } from '@aws-amplify/auth';
 
 // Types for authentication states and results
@@ -174,6 +175,13 @@ export async function handleNewUser(phoneNumber: string): Promise<AuthResult> {
     };
   } catch (error: any) {
     console.error('❌ SignUp error:', error);
+    
+    // If user already exists but is unconfirmed, resend confirmation code
+    if (error.name === 'UsernameExistsException') {
+      console.log('🔄 User exists but may be unconfirmed, attempting to resend confirmation code...');
+      return handleUnconfirmedUser(formattedPhone);
+    }
+    
     return {
       success: false,
       flow: 'ERROR',
@@ -424,11 +432,61 @@ export async function confirmUser(
     console.log('✅ Confirm signup result:', JSON.stringify(confirmResult, null, 2));
     console.log('✅ Confirm signup nextStep:', confirmResult.nextStep);
 
-    // Check if autoSignIn (from signUp) succeeded after confirmation
+    // Try autoSignIn for both COMPLETE_AUTO_SIGN_IN and DONE steps
+    if (
+      confirmResult.nextStep?.signUpStep === 'COMPLETE_AUTO_SIGN_IN' ||
+      confirmResult.nextStep?.signUpStep === 'DONE'
+    ) {
+      console.log('🔄 Attempting auto sign-in after confirmation...');
+      try {
+        const autoSignInResult = await autoSignIn();
+        console.log('✅ Auto sign-in completed:', autoSignInResult);
+
+        if (autoSignInResult.isSignedIn) {
+          const user = await getCurrentUser();
+          const session = await fetchAuthSession();
+
+          return {
+            success: true,
+            flow: 'SIGNED_IN',
+            user,
+            tokens: {
+              accessToken: session.tokens?.accessToken?.toString() || '',
+              idToken: session.tokens?.idToken?.toString() || '',
+            },
+            message: 'Account confirmed and signed in successfully!',
+          };
+        }
+      } catch (autoSignInError: any) {
+        console.error('❌ Auto sign-in failed:', autoSignInError);
+        // Check if session exists despite autoSignIn failure
+        try {
+          const session = await fetchAuthSession();
+          if (session.tokens?.accessToken) {
+            console.log('✅ Session exists despite autoSignIn failure');
+            const user = await getCurrentUser();
+            return {
+              success: true,
+              flow: 'SIGNED_IN',
+              user,
+              tokens: {
+                accessToken: session.tokens.accessToken.toString(),
+                idToken: session.tokens.idToken?.toString() || '',
+              },
+              message: 'Account confirmed and signed in successfully!',
+            };
+          }
+        } catch {
+          // No session, continue to manual sign-in
+        }
+      }
+    }
+
+    // Check if already signed in via session (last attempt before manual sign-in)
     try {
       const session = await fetchAuthSession();
       if (session.tokens?.accessToken) {
-        console.log('✅ Auto sign-in succeeded after confirmation');
+        console.log('✅ Session already exists after confirmation');
         const user = await getCurrentUser();
         return {
           success: true,
@@ -442,12 +500,12 @@ export async function confirmUser(
         };
       }
     } catch {
-      // Auto sign-in did not occur, proceed to manual sign-in
-      console.log('🔄 Auto sign-in not available, starting manual sign-in...');
+      // No session, proceed to manual sign-in
+      console.log('🔄 No session found, starting manual sign-in...');
     }
 
-    // For users without autoSignIn (e.g., unconfirmed), or if autoSignIn failed, start sign-in flow
-    console.log('🔄 Starting sign-in flow after confirmation...');
+    // Fallback: Manual sign-in (sends another OTP)
+    console.log('🔄 Starting manual sign-in flow after confirmation...');
     const signInResult = await signIn({
       username: formattedPhone,
       options: {
@@ -466,7 +524,7 @@ export async function confirmUser(
       };
     }
 
-    // If already signed in (unlikely)
+    // If already signed in
     if (signInResult.isSignedIn) {
       const user = await getCurrentUser();
       const session = await fetchAuthSession();
@@ -566,10 +624,11 @@ export async function confirmUser(
 
 /**
  * Handle OTP verification for custom auth flow
+ * Also handles TOTP as second CUSTOM_CHALLENGE when MFA is enabled
  */
 export async function verifyOTP(phoneNumber: string, otpCode: string): Promise<AuthResult> {
   const formattedPhone = formatPhoneNumber(phoneNumber);
-  console.log('🔄 Verifying OTP for:', formattedPhone);
+  console.log('🔄 Verifying OTP/TOTP for:', formattedPhone);
 
   try {
     const confirmResult = await confirmSignIn({
@@ -577,7 +636,41 @@ export async function verifyOTP(phoneNumber: string, otpCode: string): Promise<A
     });
 
     console.log('✅ OTP verification result:', confirmResult);
+    console.log('✅ Next step:', confirmResult.nextStep);
 
+    // Check if another CUSTOM_CHALLENGE is required (this would be TOTP)
+    if (confirmResult.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_CUSTOM_CHALLENGE') {
+      const challengeParams = confirmResult.nextStep?.additionalInfo;
+      console.log('🔐 Additional challenge required:', challengeParams);
+      
+      // Check if this is TOTP challenge based on metadata
+      if (challengeParams?.prompt?.includes('authenticator')) {
+        return {
+          success: true,
+          flow: 'CUSTOM_CHALLENGE',
+          message: 'Please enter the 6-digit code from your authenticator app.',
+        };
+      }
+      
+      // Generic second challenge
+      return {
+        success: true,
+        flow: 'CUSTOM_CHALLENGE',
+        message: challengeParams?.prompt || 'Please complete the additional verification.',
+      };
+    }
+
+    // Legacy: Check if SOFTWARE_TOKEN_MFA is required (shouldn't happen with our setup)
+    if (confirmResult.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_TOTP_CODE') {
+      console.log('🔐 2FA is enabled, TOTP code required');
+      return {
+        success: true,
+        flow: 'CUSTOM_CHALLENGE',
+        message: 'Please enter the 6-digit code from your authenticator app.',
+      };
+    }
+
+    // Check if user is signed in
     if (confirmResult.isSignedIn) {
       const user = await getCurrentUser();
       const session = await fetchAuthSession();

@@ -33,6 +33,12 @@ import { PaymentManagementScreen } from '../screens/main/PaymentManagementScreen
 // --- ADD THIS IMPORT ---
 import SecurityScreen from '../screens/main/SecurityScreen';
 
+// --- ADD THIS IMPORT ---
+import HelpSupportScreen from '../screens/main/HelpSupportScreen';
+
+// --- ADD THIS IMPORT ---
+import SupportTicketsScreen from '../screens/main/SupportTicketsScreen';
+
 const Stack = createNativeStackNavigator();
 
 const MainNavigator: React.FC = () => {
@@ -162,6 +168,28 @@ const MainNavigator: React.FC = () => {
         }}
       />
       {/* --- END SECURITY SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="HelpSupport"
+        component={HelpSupportScreen}
+        options={{
+          headerShown: false,
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END HELP SUPPORT SCREEN --- */}
+
+      {/* --- ADD THIS NEW SCREEN --- */}
+      <Stack.Screen
+        name="SupportTickets"
+        component={SupportTicketsScreen}
+        options={{
+          headerShown: false,
+          presentation: 'modal',
+        }}
+      />
+      {/* --- END SUPPORT TICKETS SCREEN --- */}
     </Stack.Navigator>
   );
 };

@@ -15,7 +15,7 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import PhoneInput from 'react-native-phone-number-input';
 import { isValidPhoneNumber } from 'libphonenumber-js';
-import { useAppDispatch, useAuth, usePhoneAuth } from '../../hooks/redux';
+import { useAppDispatch, useAuth, usePhoneAuth, useIsAuthenticated } from '../../hooks/redux';
 import { authenticateWithPhone, clearError, setAuthStep } from '../../store/slices/authSlice';
 import { Layout, Column, Card, Center } from '../../components/Layout/Layout';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -33,6 +33,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
   const dispatch = useAppDispatch();
   const { isLoading, error } = useAuth();
   const phoneAuthState = usePhoneAuth();
+  const isAuthenticated = useIsAuthenticated();
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [formattedPhone, setFormattedPhone] = useState('');
@@ -218,6 +219,12 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
   }, [dispatch, fadeAnim]);
 
   useEffect(() => {
+    // Don't auto-navigate if user is already authenticated (prevents duplicate calls after OTP confirmation)
+    if (isAuthenticated) {
+      console.log('✅ User already authenticated, skipping auto-navigation');
+      return;
+    }
+    
     // Only auto-navigate if we have valid phone data and OTP was sent
     // AND we're not currently verifying an OTP
     if (phoneAuthState.otpSent && formattedPhone && phoneNumber && !phoneAuthState.isVerifying) {
@@ -239,6 +246,7 @@ const PhoneEntryScreen: React.FC<PhoneEntryNavigationProp> = ({ navigation }) =>
       dispatch({ type: 'auth/resetAuth' });
     }
   }, [
+    isAuthenticated,
     phoneAuthState.otpSent,
     phoneAuthState.flow,
     phoneAuthState.userId,
