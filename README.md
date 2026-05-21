@@ -1,97 +1,98 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# FreshNFix 🍔🔧
 
-# Getting Started
+![React Native](https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
+![AWS Amplify](https://img.shields.io/badge/AWS_Amplify-FF9900?style=for-the-badge&logo=aws-amplify&logoColor=white)
+![AWS Lambda](https://img.shields.io/badge/AWS_Lambda-FF9900?style=for-the-badge&logo=aws-lambda&logoColor=white)
+![Redux Toolkit](https://img.shields.io/badge/Redux-593D88?style=for-the-badge&logo=redux&logoColor=white)
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+**FreshNFix** is a comprehensive, multi-sided mobile platform encompassing a Customer App, a Delivery Partner App, and Admin/Staff management capabilities. Designed for scale and performance, it facilitates seamless ordering, real-time inventory management, and live delivery tracking with a highly secure serverless architecture.
 
-## Step 1: Start Metro
+---
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## 🚀 Platform Ecosystem
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+The repository contains a multi-app architecture orchestrated via synchronized scripts (`run-both-apps.bat`, `start-customer-app.bat`, `start-delivery-app.bat`):
+1. **Customer App:** Allows users to browse products/restaurants, manage carts, checkout securely, and track orders via GPS. Features advanced capabilities like Barcode Scanning and Voice Search.
+2. **Delivery/Staff App:** Empowers delivery personnel with order assignments, optimized routing, real-time location broadcasting, and delivery status updates.
+3. **Admin/Management:** Integrated screens for Staff Management, Inventory Management, and Support Ticketing.
 
-```sh
-# Using npm
-npm start
+---
 
-# OR using Yarn
-yarn start
-```
+## 🛠️ Tech Stack & Architecture
 
-## Step 2: Build and run your app
+### **Frontend (Mobile)**
+* **Framework:** React Native (Bare Workflow)
+* **Language:** TypeScript (Strict typing for robust development)
+* **State Management:** Redux Toolkit (`apiSlice.ts`, `cartSlice.ts`, `authSlice.ts`)
+* **Navigation:** React Navigation v6 (Bottom Tabs, Stack, Linking Configurations)
+* **UI/UX:** Custom Design Tokens (`designTokens.ts`), dynamic theming, and smooth React Native Reanimated page transitions.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+### **Backend (Serverless)**
+* **Infrastructure:** AWS Amplify (`amplify/backend.ts`)
+* **Compute:** AWS Lambda (Python scripts for routing logic, e.g., `assignOrderToDeliveryBoy.py`, `updateDeliveryLocation.py`)
+* **Database:** Amazon DynamoDB
+* **Authentication:** AWS Cognito (Phone/OTP-based passwordless entry)
 
-### Android
+### **Integrations & Native Features**
+* **Payments:** Razorpay API (`react-native-razorpay`)
+* **Mapping & Location:** Google Maps (`MapPicker.tsx`) with background geolocation tracking.
+* **Device Hardware:** * Barcode Scanner (`BarcodeScanner.tsx`)
+  * Voice Search Recognition (`VoiceSearch.tsx` / `react-native-voice`)
+* **Notifications:** Push Notification Service implementation.
 
-```sh
-# Using npm
-npm run android
+---
 
-# OR using Yarn
-yarn android
-```
+## 🔒 Security Features
 
-### iOS
+FreshNFix is built with a zero-trust mindset, ensuring data integrity and user privacy at every layer:
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+* **Authentication & Identity:** Fully integrated with AWS Cognito. Features OTP-based phone verification (`OtpVerificationScreen.tsx`) to prevent brute-force attacks and ensure passwordless security.
+* **Role-Based Access Control (RBAC):** Custom hooks (`useCheckUserRole.ts`) and backend verification (`checkUserInCognito.py`) ensure that Customers, Delivery Boys, and Staff can only access their respective domains and data.
+* **Secure API Communication:** All interactions with AWS API Gateway are protected via IAM policies and Cognito Authorizers. Cross-Origin Resource Sharing (CORS) is strictly defined (`cors-response.json`).
+* **Payment Security:** Transactions are processed off-server using the Razorpay gateway, ensuring PCI-DSS compliance and secure cryptographic checksum validation.
+* **Environment Security:** Secrets and keystores are abstracted from the codebase (e.g., `android/app/debug.keystore`, `.xcode.env`), preventing accidental exposure of cloud credentials.
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+---
 
-```sh
-bundle install
-```
+## 🌟 Core Features
 
-Then, and every time you update your native dependencies, run:
+### **Customer Experience**
+* 🎙️ **Voice & Barcode Search:** Advanced search capabilities beyond text.
+* 🛒 **Advanced Cart Management:** Dynamic pricing, currency formatting (`currency.ts`), and tax calculations.
+* 💳 **Seamless Checkout:** Multi-step checkout flow (Address Management -> Order Review -> Payment Management).
+* 📍 **Live Order Tracking:** Real-time map updates polling data from the delivery partner's device.
 
-```sh
-bundle exec pod install
-```
+### **Delivery & Operations**
+* 🚥 **Active Status Toggling:** Delivery boys can toggle availability (`updateDeliveryBoyStatus.py`).
+* 📡 **Live Location Broadcasting:** Continuous coordinate pushing to DynamoDB (`updateDeliveryLocation.py`).
+* 📦 **Order Lifecycle Management:** Accept, pickup, and deliver status updates (`updateOrderStatus.py`).
+* 📊 **Inventory & Staff:** Real-time inventory syncing and staff detail modifications directly from the app.
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+---
 
-```sh
-# Using npm
-npm run ios
+## 🏗️ Production Readiness & Feasibility
 
-# OR using Yarn
-yarn ios
-```
+This project is architected as a **Production-Grade** system, ready for deployment at scale:
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+* **High Feasibility & Scalability:** By leveraging an AWS Serverless backend (Lambda + DynamoDB), the platform automatically scales compute and database throughput based on user traffic, eliminating server bottleneck issues during peak ordering times.
+* **Fault Tolerance:** Implements a `GlobalErrorBoundary` to catch UI crashes gracefully, alongside extensive custom error handling (`AppError.ts`) and network status monitoring (`useNetworkStatus.ts`).
+* **Performance Optimization:** Features network request debouncing (`useDebounce.ts`), caching via Redux RTK Query (`apiSlice.ts`), and memoized React components.
+* **Maintainability:** Strictly adhered to separation of concerns—Hooks, Services, Store, Themes, and Components are logically decoupled, making future feature iterations rapid and stable.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+---
 
-## Step 3: Modify your app
+## 💻 Getting Started
 
-Now that you have successfully run the app, let's make changes!
+### Prerequisites
+* Node.js (v16+)
+* React Native CLI & Android Studio / Xcode
+* AWS CLI configured with appropriate IAM permissions
+* Python 3.x (for Lambda development)
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+### Installation & Execution
+1. Clone the repository.
+2. Install dependencies for the specific app module:
+   ```bash
+   cd FreshNFix-Delivery
+   npm install
