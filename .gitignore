@@ -83,6 +83,7 @@ amplifytools.xcconfig
 
 # Firebase / Google Services
 android/app/google-services.json
+android/app/aws-lambdas/firebase-credentials/main-service-account.json
 ios/*/GoogleService-Info.plist
 
 # Environment Variables

@@ -112,7 +112,10 @@ android {
             keyPassword 'android'
         }
         release {
-            if (project.hasProperty('FRESHNFIX_RELEASE_STORE_FILE')) {
+            if (project.hasProperty('FRESHNFIX_RELEASE_STORE_FILE') &&
+                    project.hasProperty('FRESHNFIX_RELEASE_STORE_PASSWORD') &&
+                    project.hasProperty('FRESHNFIX_RELEASE_KEY_ALIAS') &&
+                    project.hasProperty('FRESHNFIX_RELEASE_KEY_PASSWORD')) {
                 storeFile file(FRESHNFIX_RELEASE_STORE_FILE)
                 storePassword FRESHNFIX_RELEASE_STORE_PASSWORD
                 keyAlias FRESHNFIX_RELEASE_KEY_ALIAS
@@ -129,6 +132,21 @@ android {
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def releasePackagingRequested = taskGraph.allTasks.any { task ->
+        task.name ==~ /(assemble|bundle|package).*Release.*/
+    }
+    def signingProperties = [
+        'FRESHNFIX_RELEASE_STORE_FILE',
+        'FRESHNFIX_RELEASE_STORE_PASSWORD',
+        'FRESHNFIX_RELEASE_KEY_ALIAS',
+        'FRESHNFIX_RELEASE_KEY_PASSWORD'
+    ]
+    if (releasePackagingRequested && signingProperties.any { !project.hasProperty(it) }) {
+        throw new GradleException('Release signing properties must be supplied through secure Gradle properties.')
     }
 }
 
